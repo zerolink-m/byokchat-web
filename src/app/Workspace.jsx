@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, Menu, MessageSquare } from 'lucide-react'
+import { ChevronLeft, Menu, MessageSquare, Settings2 } from 'lucide-react'
 import { sameId, wireId } from '../api/client'
 import { messageText } from '../api/errors'
 import { bots as botsApi, conversations, messageApi, providers as providersApi } from '../api/resources'
@@ -9,6 +9,7 @@ import { chatBot } from '../features/chat/ChatList'
 import ChatRoom from '../features/chat/ChatRoom'
 import NewChatDialog from '../features/chat/NewChatDialog'
 import AccountPage from '../features/settings/AccountPage'
+import AppearancePage from '../features/settings/AppearancePage'
 import BotsPage from '../features/settings/BotsPage'
 import ProvidersPage from '../features/settings/ProvidersPage'
 import { defaultModelFor, useModelPreference } from '../features/settings/modelPreferences'
@@ -29,8 +30,9 @@ function messagePreview(message) {
   return snippet.length < text.length ? `${snippet}…` : snippet
 }
 
-export default function Workspace({ user, onSignOut, onUserUpdated }) {
+export default function Workspace({ user, theme, onThemeChange, onSignOut, onUserUpdated }) {
   const route = useRoute()
+  const settingsOpen = route.page === 'settings'
   const [bots, setBots] = useState([])
   const [providers, setProviders] = useState([])
   const [modelPreference, saveModelPreference] = useModelPreference(user.id)
@@ -139,13 +141,17 @@ export default function Workspace({ user, onSignOut, onUserUpdated }) {
           navigate('chat')
         }} /> : <>
         <header className="topbar">
-          <div className="topbar-start">{menuButton}<MessageSquare size={17} className="topbar-symbol" /><span>Рабочее пространство</span></div>
+          <div className="topbar-start">{menuButton}
+            {settingsOpen ? <Settings2 size={17} className="topbar-symbol" /> : <MessageSquare size={17} className="topbar-symbol" />}
+            <span>{settingsOpen ? 'Настройки' : 'Рабочее пространство'}</span>
+          </div>
         </header>
         <div className={`workspace-scroll ${route.page === 'chat' ? 'home-scroll' : 'settings-scroll'}`}>
-          {errors.length > 0 && <div className="workspace-error">
+          {!settingsOpen && errors.length > 0 && <div className="workspace-error">
             <ErrorNotice error={errors[0]} /><button type="button" className="button secondary" onClick={load}>Повторить</button>
           </div>}
-          {loading && <Loading>Синхронизируем рабочее пространство…</Loading>}
+          {!settingsOpen && loading && <Loading>Синхронизируем рабочее пространство…</Loading>}
+          {settingsOpen && <AppearancePage theme={theme} onThemeChange={onThemeChange} />}
           {!loading && route.page === 'chat' &&
             <ChatHome bots={bots} providers={providers} chats={chats} previews={previews} loadPreview={loadPreview}
               newChat={() => chooseChat()} open={navigate} />}

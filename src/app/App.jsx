@@ -4,12 +4,14 @@ import { auth } from '../api/resources'
 import Brand from '../components/Brand'
 import { ErrorNotice, Loading } from '../components/Controls'
 import AuthPage from '../features/auth/AuthPage'
+import { useTheme } from '../features/settings/appearance'
 import Workspace from './Workspace'
 
-export default function App() {
+export default function App({ initialTheme }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(hasSession)
   const [error, setError] = useState(null)
+  const [theme, selectTheme] = useTheme(initialTheme)
 
   function clear(message) {
     setSession(null)
@@ -45,7 +47,7 @@ export default function App() {
   }
 
   if (loading) return <main className="center-screen"><Brand /><Loading>Открываем рабочее пространство…</Loading></main>
-  if (user) return <Workspace user={user} onSignOut={() => clear()}
+  if (user) return <Workspace user={user} theme={theme} onThemeChange={selectTheme} onSignOut={() => clear()}
     onUserUpdated={(updated) => setUser((current) => sameId(current?.id, updated.id) ? updated : current)} />
   if (hasSession() && error) return <main className="center-screen">
     <Brand />

@@ -45,9 +45,14 @@ export default function Sidebar({ user, route, chats, bots, previews, loadPrevie
           </div>
         </section>
       </div>
-      <button type="button" className="profile-button" aria-current={route.page === 'account' ? 'page' : undefined} onClick={() => go('account')}>
-        <span className="profile-avatar">{initials}</span><span className="profile-info"><b>{user.email}</b><small>Аккаунт</small></span><Settings2 size={16} />
-      </button>
+      <div className="sidebar-footer">
+        <button type="button" className="nav-item" aria-current={route.page === 'settings' ? 'page' : undefined} onClick={() => go('settings')}>
+          <Settings2 size={17} />Настройки
+        </button>
+        <button type="button" className="profile-button" aria-current={route.page === 'account' ? 'page' : undefined} onClick={() => go('account')}>
+          <span className="profile-avatar">{initials}</span><span className="profile-info"><b>{user.email}</b><small>Аккаунт</small></span><ChevronRight size={16} />
+        </button>
+      </div>
     </aside>
   </>
 }
