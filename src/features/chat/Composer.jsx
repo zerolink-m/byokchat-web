@@ -16,6 +16,12 @@ export default function Composer({ draft, setDraft, submit, modelReady, busy, st
     return () => window.removeEventListener('resize', fitDraft)
   }, [fitDraft])
 
+  function keepInputFocus(event) {
+    if (event.button === 0 && document.activeElement === textarea.current) {
+      event.preventDefault()
+    }
+  }
+
   return <form className="composer" onSubmit={(event) => { event.preventDefault(); submit() }}>
     <textarea ref={textarea} aria-label="Сообщение" aria-keyshortcuts="Enter Shift+Enter"
       placeholder={modelReady ? 'Напишите сообщение…' : 'Выберите модель в настройках'}
@@ -27,6 +33,7 @@ export default function Composer({ draft, setDraft, submit, modelReady, busy, st
       }} />
     {busy ? <IconButton icon={Square} label="Остановить ожидание" className="send-button" onClick={stop} /> :
       <button className="icon-button send-button" type="submit" disabled={disabled || !modelReady || !draft.trim()}
+        onPointerDown={keepInputFocus} onMouseDown={keepInputFocus}
         aria-label="Отправить сообщение" title="Отправить сообщение"><Send size={18} /></button>}
   </form>
 }
