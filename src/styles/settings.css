@@ -1,0 +1,47 @@
+.settings-scroll { width: min(100%, 1280px); margin-inline: auto; }
+.settings-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; padding-bottom: 22px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.settings-heading > div { min-width: 0; }
+.section-emblem { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: var(--accent-bg); color: var(--accent); margin-bottom: 12px; }
+.settings-heading h1 { font-size: clamp(2rem, 3.7vw, 3.3rem); font-weight: 680; letter-spacing: -.055em; }
+.settings-heading p { margin-top: 8px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.settings-heading .button { flex-shrink: 0; }
+.segmented { display: flex; width: fit-content; gap: 4px; background: var(--sidebar); border: 1px solid var(--line); border-radius: 11px; padding: 4px; margin-bottom: 15px; }
+.entity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 274px), 1fr)); gap: 13px; }
+.entity-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 17px; background: var(--panel); border: 1px solid var(--line); border-radius: 13px; }
+.entity-top, .entity-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.entity-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; overflow: hidden; background: var(--accent-bg); color: var(--accent); border-radius: 10px; }
+.tag { display: inline-flex; gap: 6px; align-items: center; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; font-size: .76rem; color: var(--muted); }
+.entity-card h2 { font-size: 1.14rem; overflow-wrap: anywhere; }
+.entity-card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.entity-actions { margin-top: auto; flex-wrap: wrap; }
+.inline-actions { display: flex; }
+.bot-avatar-fields { display: grid; gap: 6px; min-width: 0; }
+.bot-avatar-fields input[type="file"] { padding: 8px; }
+.bot-avatar-fields input::file-selector-button { margin-inline-end: 8px; padding: 4px 8px; border: 0; border-radius: 5px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
+.settings-empty { display: grid; justify-items: center; gap: 13px; text-align: center; padding: clamp(22px, 5vw, 56px) 16px; border: 1px dashed var(--control-line); border-radius: 14px; background: var(--sidebar); }
+.settings-empty > svg { color: var(--accent); }
+.settings-empty h2 { font-size: 1.16rem; }
+.settings-empty p { color: var(--muted); max-width: 36rem; line-height: 1.5; }
+.list-panel { display: grid; border: 1px solid var(--line); background: var(--panel); border-radius: 13px; margin-bottom: 16px; }
+.list-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 11px 13px; }
+.list-row + .list-row { border-top: 1px solid var(--line); }
+.list-text { flex: 1; min-width: 0; }
+.list-text h2 { font-size: .97rem; overflow-wrap: anywhere; }
+.list-text p { margin-top: 5px; color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-default { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--muted); font-size: .87rem; }
+.default-model-button[aria-pressed="true"] { color: var(--accent); }
+.default-model-button[aria-pressed="true"] svg { fill: currentColor; }
+.group-title { display: flex; align-items: center; gap: 9px; font-size: 1.2rem; margin-block: 25px 13px; }
+.group-title svg { color: var(--accent); }
+.advanced { border: 1px solid var(--line); border-radius: 9px; padding: 0 12px; }
+.advanced summary { min-height: 44px; padding-block: 12px; color: var(--muted); }
+.advanced .form-stack { padding-bottom: 12px; }
+.catalog-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 13px; }
+.catalog-toolbar input { flex: 1 1 160px; min-height: 44px; }
+.back-button { margin-bottom: 12px; margin-inline-start: -8px; color: var(--muted); }
+.sign-out { margin-top: 8px; }
+
+@media (max-width: 690px) {
+  .settings-heading { align-items: flex-start; flex-direction: column; }
+  .list-row { gap: 6px; padding-inline: 8px; }
+}
