@@ -10,7 +10,7 @@ function compareIds(a, b) {
   return left < right ? -1 : left > right ? 1 : 0
 }
 
-export default function ReplyMessage({ api, message, preview, onPreview, onApply, revision, ...actions }) {
+export default function ReplyMessage({ api, message, preview, onPreview, onApply, revision, composerFocusHandlers, ...actions }) {
   const articleRef = useRef(null)
   const [visible, setVisible] = useState(false)
   const [members, setMembers] = useState([])
@@ -52,12 +52,15 @@ export default function ReplyMessage({ api, message, preview, onPreview, onApply
     if (next) onPreview(next, message)
   }
 
-  return <Message {...actions} message={displayed} onRegenerate={() => actions.onRegenerate(message)}
+  return <Message {...actions} message={displayed} composerFocusHandlers={composerFocusHandlers} onRegenerate={() => actions.onRegenerate(message)}
     articleRef={articleRef} previewing={isPreview} variantControls={replies.length > 1 && (
       <div className="reply-variant-controls" role="group" aria-label="Варианты ответа">
-        <IconButton icon={ChevronLeft} label="Предыдущий вариант" onClick={() => browse(-1)} disabled={actions.busy || index === 0} />
-        <button type="button" className="button variant-apply" onClick={() => onApply(displayed)} disabled={actions.busy || !isPreview}>Применить</button>
-        <IconButton icon={ChevronRight} label="Следующий вариант" onClick={() => browse(1)} disabled={actions.busy || index === replies.length - 1} />
+        <IconButton icon={ChevronLeft} label="Предыдущий вариант" {...composerFocusHandlers}
+          onClick={() => browse(-1)} disabled={actions.busy || index === 0} />
+        <button type="button" className="button variant-apply" {...composerFocusHandlers}
+          onClick={() => onApply(displayed)} disabled={actions.busy || !isPreview}>Применить</button>
+        <IconButton icon={ChevronRight} label="Следующий вариант" {...composerFocusHandlers}
+          onClick={() => browse(1)} disabled={actions.busy || index === replies.length - 1} />
         <span className="variant-position" role="status">{index + 1} из {replies.length}{isPreview ? ' · Предпросмотр' : ' · Основной'}</span>
       </div>
     )} />

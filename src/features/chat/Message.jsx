@@ -17,7 +17,7 @@ export function MessageContent({ children, selectable = false }) {
 }
 
 export default function Message({
-  message, bot, busy, canEdit, canRegenerate, edit, onRegenerate, openMenu, selection, variantControls, previewing, articleRef,
+  message, bot, busy, canEdit, canRegenerate, edit, onRegenerate, composerFocusHandlers, openMenu, selection, variantControls, previewing, articleRef,
 }) {
   const user = message.role === 'user'
   const failed = message.kind === 'generation_error'
@@ -41,7 +41,8 @@ export default function Message({
       {variantControls}
       {!selecting && (canEdit || canRegenerate) && <div className="message-actions">
         {canEdit && <IconButton icon={Pencil} label="Редактировать ответ" disabled={busy || previewing} onClick={() => edit(message)} />}
-        {canRegenerate && <IconButton icon={RotateCcw} label="Повторить генерацию" disabled={busy} onClick={() => onRegenerate(message)} />}
+        {canRegenerate && <IconButton icon={RotateCcw} label="Повторить генерацию" disabled={busy}
+          {...composerFocusHandlers} onClick={() => onRegenerate(message)} />}
       </div>}
     </div>
   </article>

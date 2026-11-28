@@ -56,10 +56,20 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   const [preview, setPreview] = useState(null)
   const [deletion, setDeletion] = useState(null)
   const [variantRevision, setVariantRevision] = useState(0)
+  const composerInput = useRef(null)
   const controllerRef = useRef(null)
   const threadRef = useRef(null)
   const followRef = useRef(true)
   const loadSequence = useRef(0)
+
+  function keepComposerFocus(event) {
+    if (event.button === 0 && document.activeElement === composerInput.current) {
+      event.preventDefault()
+    }
+  }
+
+  // Keep the mouse handler for taps that Safari handles through a synthetic mousedown.
+  const composerFocusHandlers = { onPointerDown: keepComposerFocus, onMouseDown: keepComposerFocus }
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current
@@ -311,6 +321,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
             edit: (item) => setAction({ type: 'edit', item }),
             openMenu: !deletion && !pending ? openMessageMenu : null,
             onRegenerate: regenerate,
+            composerFocusHandlers,
           }
           const selectionProps = deletion ? {
             checked: selectedIdsSet.has(String(message.id)),
@@ -333,7 +344,8 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         {retry && !pending && !deletion && <button type="button" className="button secondary retry-button" onClick={() => run(retry)}>Повторить запрос</button>}
         {deletion ? <MessageDeletion mode={deletion.mode} endpoints={deletion.endpoints} count={selectedIds.length}
           onModeChange={changeDeletionMode} onCancel={() => setDeletion(null)} onDelete={() => setAction({ type: 'confirm-deletion' })} /> :
-          <Composer draft={draft} setDraft={setDraft} submit={submit} modelReady={Boolean(chosen)}
+          <Composer textarea={composerInput} composerFocusHandlers={composerFocusHandlers}
+            draft={draft} setDraft={setDraft} submit={submit} modelReady={Boolean(chosen)}
             busy={Boolean(pending)} disabled={!messages} stop={() => controllerRef.current?.abort()} />}
       </div>
     </div>
