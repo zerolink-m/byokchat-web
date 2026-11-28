@@ -114,7 +114,10 @@ export default function ProvidersPage({ items, onSaved, onRemoved, defaultModel,
       <ErrorNotice error={preferenceError} />
       {(models.length > 0 || modelPreference) && <div className="catalog-default">
         <p>Звёздочка задаёт модель для новых чатов.</p>
-        {modelPreference && <button type="button" className="button secondary" onClick={() => chooseDefault(null)}>Сбросить выбор</button>}
+        {sameId(provider.id, modelPreference?.provider_id) && modelPreference.model && (
+          <button type="button" className="button secondary"
+            onClick={() => chooseDefault({ provider_id: provider.id })}>Сбросить модель</button>
+        )}
       </div>}
       {busy ? <Loading /> : visibleModels.length ? <div className="list-panel">{visibleModels.map(([id, settings]) => {
         const ready = usableModel(settings)
@@ -122,7 +125,7 @@ export default function ProvidersPage({ items, onSaved, onRemoved, defaultModel,
         const status = settings.available === false ? 'Недоступна' : ready ? 'Готова к чату' : 'Нужны лимиты токенов'
         return <article className="list-row" key={id}>
           <div className="list-text"><h2>{id}</h2><p>{isDefault ? 'По умолчанию' : status}</p></div>
-          {ready && <IconButton icon={Star} className="default-model-button" label={`Использовать ${id} по умолчанию`} aria-pressed={isDefault}
+          {ready && <IconButton icon={Star} className="default-choice-button" label={`Использовать ${id} по умолчанию`} aria-pressed={isDefault}
             onClick={() => chooseDefault({ provider_id: provider.id, model: id })} />}
           <IconButton icon={Pencil} label={`Настроить ${id}`} onClick={() => setModelEdit({ id })} />
           {settings.type !== 'discovered' && <IconButton icon={Trash2} label={`Удалить ${id}`} onClick={() => setModelDelete(id)} />}
@@ -130,17 +133,34 @@ export default function ProvidersPage({ items, onSaved, onRemoved, defaultModel,
       })}</div> : <EmptySettings icon={Box} title={models.length ? 'Модели не найдены' : 'Каталог пуст'}>{models.length ? 'Попробуйте другой запрос.' : 'Синхронизируйте каталог или добавьте модель вручную.'}</EmptySettings>}
     </> : <>
       <SettingsHeader icon={KeyRound} title="Провайдеры" description="Подключайте свои API-ключи и управляйте каталогами моделей." action="Добавить провайдера" onAction={() => setEditing({})} />
-      {items.length ? <div className="entity-grid">{items.map((item) => <article key={item.id} className="entity-card">
-        <div className="entity-top"><span className="entity-icon"><KeyRound size={21} /></span><span className="tag">{Object.keys(item.models ?? {}).length} в каталоге</span></div>
-        <h2>{providerName(item)}</h2><p>{item.base_url}</p>
-        <div className="entity-actions">
-          <button type="button" className="button secondary" onClick={() => loadCatalog(item)}><Box size={16} />Модели</button>
-          <div className="inline-actions">
-            <IconButton icon={Pencil} label={`Настроить ${providerName(item)}`} onClick={() => setEditing({ provider: item })} />
-            <IconButton icon={Trash2} label={`Удалить ${providerName(item)}`} onClick={() => setDeleting(item)} />
+      <ErrorNotice error={preferenceError} />
+      {(items.length > 0 || modelPreference) && <div className="catalog-default">
+        <p>Звёздочка задаёт провайдера для новых чатов.</p>
+        {modelPreference && <button type="button" className="button secondary" onClick={() => chooseDefault(null)}>Сбросить выбор</button>}
+      </div>}
+      {items.length ? <div className="entity-grid">{items.map((item) => {
+        const name = providerName(item)
+        const models = Object.values(item.models ?? {})
+        const isDefault = sameId(item.id, defaultModel?.provider_id)
+        return <article key={item.id} className="entity-card">
+          <div className="entity-top"><span className="entity-icon"><KeyRound size={21} /></span>
+            <span className="tag">{isDefault ? 'По умолчанию' : `${models.length} в каталоге`}</span>
           </div>
-        </div>
-      </article>)}</div> : <EmptySettings icon={KeyRound} title="Провайдеры ещё не подключены" action="Добавить провайдера" onAction={() => setEditing({})}>Подключите OpenAI-совместимый API, чтобы выбрать модель для чата.</EmptySettings>}
+          <h2>{name}</h2><p>{item.base_url}</p>
+          <div className="entity-actions">
+            <button type="button" className="button secondary" onClick={() => loadCatalog(item)}><Box size={16} />Модели</button>
+            <div className="inline-actions">
+              {models.some(usableModel) && <IconButton icon={Star} className="default-choice-button"
+                label={`Использовать провайдера ${name} по умолчанию`} aria-pressed={isDefault}
+                onClick={() => chooseDefault({
+                  provider_id: item.id, model: sameId(item.id, modelPreference?.provider_id) ? modelPreference.model : null,
+                })} />}
+              <IconButton icon={Pencil} label={`Настроить ${name}`} onClick={() => setEditing({ provider: item })} />
+              <IconButton icon={Trash2} label={`Удалить ${name}`} onClick={() => setDeleting(item)} />
+            </div>
+          </div>
+        </article>
+      })}</div> : <EmptySettings icon={KeyRound} title="Провайдеры ещё не подключены" action="Добавить провайдера" onAction={() => setEditing({})}>Подключите OpenAI-совместимый API, чтобы выбрать модель для чата.</EmptySettings>}
     </>}
     {editing && <ProviderEditor provider={editing.provider} onSaved={onSaved} onClose={() => setEditing(null)} />}
     {deleting && <ActionDialog title="Удалить провайдера?" action={async () => { await providers.remove(deleting.id); onRemoved(deleting.id) }} onClose={() => setDeleting(null)} destructive submitLabel="Удалить">

@@ -17,8 +17,10 @@ export function modelIds(provider) {
 
 export function defaultModelFor(providers, preference) {
   const preferred = providers.find((provider) => sameId(provider.id, preference?.provider_id))
-  if (preferred && modelIds(preferred).includes(preference.model)) {
-    return { provider_id: preferred.id, model: preference.model }
+  if (preferred) {
+    const models = modelIds(preferred)
+    const model = models.includes(preference.model) ? preference.model : models[0]
+    if (model) return { provider_id: preferred.id, model }
   }
 
   for (const provider of providers) {
@@ -31,7 +33,7 @@ export function defaultModelFor(providers, preference) {
 function readPreference(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key))
-    if (typeof saved?.provider_id === 'string' && typeof saved.model === 'string') return saved
+    if (typeof saved?.provider_id === 'string' && (saved.model === null || typeof saved.model === 'string')) return saved
   } catch {
     // A missing or damaged preference falls back to automatic selection.
   }
@@ -53,12 +55,12 @@ export function useModelPreference(userId) {
   }, [key])
 
   function save(selection) {
-    const value = selection ? { provider_id: String(selection.provider_id), model: selection.model } : null
+    const value = selection ? { provider_id: String(selection.provider_id), model: selection.model ?? null } : null
     try {
       if (value) localStorage.setItem(key, JSON.stringify(value))
       else localStorage.removeItem(key)
     } catch {
-      throw new Error('Не удалось сохранить модель по умолчанию в браузере.')
+      throw new Error('Не удалось сохранить настройки провайдера и модели в браузере.')
     }
     setPreference(value)
   }

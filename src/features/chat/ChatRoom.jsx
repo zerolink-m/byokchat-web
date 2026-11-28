@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { History, RefreshCw, Settings2 } from 'lucide-react'
+import { Copy, History, RefreshCw, Settings2, Trash2 } from 'lucide-react'
 import { sameId } from '../../api/client'
-import { canReplayGeneration } from '../../api/errors'
+import { canReplayGeneration, messageText } from '../../api/errors'
 import { conversations, messageApi } from '../../api/resources'
 import { ErrorNotice, Field, IconButton, Loading, Modal } from '../../components/Controls'
 import BotAvatar from '../../components/BotAvatar'
@@ -10,6 +10,7 @@ import Composer from './Composer'
 import GenerationSettings from './GenerationSettings'
 import { modelIds } from '../settings/modelPreferences'
 import Message, { MessageContent } from './Message'
+import MessageDeletion, { canDeleteMessage, selectedMessageIds, toggleMessageSelection } from './MessageDeletion'
 import ReplyMessage from './ReplyMessage'
 
 function compareMessages(a, b) {
@@ -53,6 +54,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   const [versions, setVersions] = useState(null)
   const [versionsError, setVersionsError] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [deletion, setDeletion] = useState(null)
   const [variantRevision, setVariantRevision] = useState(0)
   const controllerRef = useRef(null)
   const threadRef = useRef(null)
@@ -67,9 +69,8 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       if (sequence === loadSequence.current) {
         setMessages(list)
         onLatestMessage(id, list.at(-1))
-        setPreview((current) => current && list.some((item) => (
-          item.is_current && sameId(item.variant_group_id, current.groupId) && !sameId(item.id, current.id)
-        )) ? current : null)
+        const latest = list.findLast((item) => item.is_current)
+        setPreview((current) => sameId(latest?.variant_group_id, current?.groupId) && !sameId(latest.id, current.id) ? current : null)
       }
     } catch (failure) {
       if (sequence === loadSequence.current) setLoadError(failure)
@@ -103,11 +104,23 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   const models = modelIds(selectedProvider)
   const requestedModel = explicitProvider ? selection.model : previousProvider ? chat.model : defaultModel?.model
   const chosen = models.includes(requestedModel) ? requestedModel : models[0]
-  const currentReply = messages?.findLast((item) => item.is_current)
+  const latestMessage = messages?.findLast((item) => item.is_current)
+  const activePreview = sameId(latestMessage?.variant_group_id, preview?.groupId) ? preview : null
+  const selectionRows = deletion?.variant ? (messages ?? []).map((message) => (
+    message.is_current && sameId(message.variant_group_id, deletion.variant.variant_group_id) ? deletion.variant : message
+  )) : messages ?? []
+  const selectedIds = deletion ? selectedMessageIds(deletion, selectionRows) : []
+  const selectedIdsSet = new Set(selectedIds)
+  const selectingMessages = Boolean(deletion)
+
+  useEffect(() => {
+    if (selectingMessages) threadRef.current?.querySelector('.message-selected .message-select')?.focus({ preventScroll: true })
+  }, [selectingMessages])
+
   const generationOptions = () => chosen && selectedProvider && { ...options, provider_id: selectedProvider.id, model: chosen }
 
   async function run(operation) {
-    if (controllerRef.current) return
+    if (controllerRef.current || deletion) return
     const controller = new AbortController()
     controllerRef.current = controller
     setPending({ ...operation, applying: Boolean(operation.variant) })
@@ -177,13 +190,15 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   function submit() {
     const content = draft.trim()
     const generation = generationOptions()
-    if (!content || !generation || !messages || controllerRef.current) return
-    run({ content, variant: preview, options: generation, key: requestKey() })
+    if (!content || !generation || !messages || controllerRef.current || deletion) return
+    run({ content, variant: activePreview, options: generation, key: requestKey() })
   }
 
   function regenerate(message) {
     const generation = generationOptions()
-    if (generation) run({ target: message.id, targetGroup: message.variant_group_id, variant: preview, options: generation, key: requestKey() })
+    if (generation && sameId(message.id, latestMessage?.id)) {
+      run({ target: message.id, targetGroup: message.variant_group_id, variant: activePreview, options: generation, key: requestKey() })
+    }
   }
 
   async function copy(text) {
@@ -192,7 +207,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       setNotice('Сообщение скопировано.')
       setError(null)
     } catch {
-      setError('Не удалось скопировать сообщение. Выделите текст вручную.')
+      setError('Не удалось скопировать сообщение.')
     }
   }
 
@@ -204,24 +219,78 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   }
 
   function previewReply(reply, main) {
-    if (controllerRef.current) return
+    if (controllerRef.current || !sameId(main.id, latestMessage?.id)) return
     setPreview(sameId(reply.id, main.id) ? null : { id: reply.id, groupId: main.variant_group_id })
   }
 
   function applyReply(reply) {
-    run({ variant: { id: reply.id } })
+    if (sameId(reply.variant_group_id, latestMessage?.variant_group_id)) run({ variant: { id: reply.id } })
+  }
+
+  function openMessageMenu(message) {
+    if (!controllerRef.current && !deletion) setAction({ type: 'message-menu', item: message })
+  }
+
+  function beginDeletion(message) {
+    followRef.current = false
+    setError(null)
+    setNotice(null)
+    setAction(null)
+    setDeletion({
+      mode: 'individual',
+      endpoints: [String(message.id)],
+      variant: messages?.some((item) => sameId(item.id, message.id)) ? null : message,
+    })
+  }
+
+  function changeDeletionMode(mode) {
+    setDeletion((current) => {
+      if (current.mode === mode) return current
+      const endpoints = mode === 'range' ? current.endpoints.slice(0, 1) : selectedIds
+      return { ...current, mode, endpoints }
+    })
+  }
+
+  async function removeSelectedMessages() {
+    const deleted = new Set()
+    const failures = []
+    for (const messageId of selectedIds) {
+      try {
+        await api.remove(messageId)
+        deleted.add(messageId)
+      } catch (failure) {
+        if (failure.status === 404 && ['215', '425'].includes(failure.code)) deleted.add(messageId)
+        else failures.push({ id: messageId, failure })
+      }
+    }
+    loadSequence.current++
+    setMessages((items) => items?.filter((item) => !deleted.has(String(item.id))))
+    setPreview((current) => current && !deleted.has(String(current.id)) ? current : null)
+    await load()
+    if (deleted.size) onChatUpdated(id)
+    if (failures.length) {
+      setDeletion((current) => ({
+        ...current,
+        mode: 'individual',
+        endpoints: failures.map((item) => item.id),
+        variant: current.variant && !deleted.has(String(current.variant.id)) ? current.variant : null,
+      }))
+      throw new Error(`Удалено: ${deleted.size}. Не удалось удалить: ${failures.length}. ${failures[0].failure.message}`)
+    }
+    setDeletion(null)
+    setNotice(`Удалено сообщений: ${deleted.size}.`)
   }
 
   return <div className="room">
     <header className="topbar chat-topbar">
       <div className="topbar-start">{backButton}<BotAvatar bot={bot} className="chat-heading-avatar" /><h1 title={botName}>{botName}</h1></div>
       <div className="topbar-actions">
-        <IconButton icon={RefreshCw} label="Обновить сообщения" disabled={Boolean(pending)} onClick={() => {
+        <IconButton icon={RefreshCw} label="Обновить сообщения" disabled={Boolean(pending || deletion)} onClick={() => {
           load()
           setVariantRevision((value) => value + 1)
         }} />
-        <IconButton icon={History} label="Версии ответов" disabled={!messages || Boolean(pending)} onClick={openVersions} />
-        <IconButton icon={Settings2} label="Параметры генерации" disabled={Boolean(pending)}
+        <IconButton icon={History} label="Версии ответов" disabled={!messages || Boolean(pending || deletion)} onClick={openVersions} />
+        <IconButton icon={Settings2} label="Параметры генерации" disabled={Boolean(pending || deletion)}
           onClick={() => setAction({ type: 'settings' })} />
       </div>
     </header>
@@ -233,20 +302,27 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         {loadError && <div className="form-stack"><ErrorNotice error={loadError} /><button type="button" className="button secondary" onClick={load}>Повторить</button></div>}
         {!messages && !loadError && <Loading>Загружаем сообщения…</Loading>}
         {messages?.length === 0 && <p className="empty-thread">Здесь появятся сообщения этого чата.</p>}
-        {messages?.map((message) => {
+        {selectionRows.map((message) => {
+          const isLatest = !deletion && sameId(latestMessage?.id, message.id) && message.role === 'assistant' && message.kind !== 'greeting'
           const props = {
-            message, bot, botName, busy: Boolean(pending),
-            canRegenerate: Boolean(chosen && sameId(currentReply?.id, message.id) && message.role === 'assistant' && message.kind !== 'greeting' && messages.some((item) => sameId(item.id, message.reply_to_id))),
-            copy, edit: (item) => setAction({ type: 'edit', item }), remove: (item) => setAction({ type: 'delete', item }),
+            message, bot, busy: Boolean(pending),
+            canEdit: isLatest && message.kind === 'text',
+            canRegenerate: Boolean(isLatest && chosen && messages.some((item) => sameId(item.id, message.reply_to_id))),
+            edit: (item) => setAction({ type: 'edit', item }),
+            openMenu: !deletion && !pending ? openMessageMenu : null,
             onRegenerate: regenerate,
           }
-          return message.is_current && message.variant_group_id != null
+          const selectionProps = deletion ? {
+            checked: selectedIdsSet.has(String(message.id)),
+            toggle: canDeleteMessage(message) ? () => setDeletion((current) => toggleMessageSelection(current, message.id)) : null,
+          } : null
+          return isLatest && message.variant_group_id != null
             ? <ReplyMessage key={`main-${message.variant_group_id}`} {...props} api={api} revision={variantRevision}
-              preview={sameId(preview?.groupId, message.variant_group_id) ? preview : null} onPreview={previewReply} onApply={applyReply} />
-            : <Message key={message.id} {...props} />
+              preview={activePreview} onPreview={previewReply} onApply={applyReply} />
+            : <Message key={message.id} {...props} selection={selectionProps} />
         })}
-        {pending?.content && !pending.applying && <Message message={{ role: 'user', content: pending.content, pending: true }} botName={botName} />}
-        {pending && (delta ? <Message message={{ role: 'assistant', content: delta, pending: true }} bot={bot} botName={botName} /> :
+        {pending?.content && !pending.applying && <Message message={{ role: 'user', content: pending.content, pending: true }} />}
+        {pending && (delta ? <Message message={{ role: 'assistant', content: delta, pending: true }} bot={bot} /> :
           <Loading>{pending.applying ? 'Применяем вариант…' : 'Готовим ответ…'}</Loading>)}
       </div>
     </div>
@@ -254,9 +330,11 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       <div className="composer-container">
         <ErrorNotice error={error} />
         {notice && <p className="notice" role="status">{notice}</p>}
-        {retry && !pending && <button type="button" className="button secondary retry-button" onClick={() => run(retry)}>Повторить запрос</button>}
-        <Composer draft={draft} setDraft={setDraft} submit={submit} modelReady={Boolean(chosen)}
-          busy={Boolean(pending)} disabled={!messages} stop={() => controllerRef.current?.abort()} />
+        {retry && !pending && !deletion && <button type="button" className="button secondary retry-button" onClick={() => run(retry)}>Повторить запрос</button>}
+        {deletion ? <MessageDeletion mode={deletion.mode} endpoints={deletion.endpoints} count={selectedIds.length}
+          onModeChange={changeDeletionMode} onCancel={() => setDeletion(null)} onDelete={() => setAction({ type: 'confirm-deletion' })} /> :
+          <Composer draft={draft} setDraft={setDraft} submit={submit} modelReady={Boolean(chosen)}
+            busy={Boolean(pending)} disabled={!messages} stop={() => controllerRef.current?.abort()} />}
       </div>
     </div>
     {action?.type === 'settings' && <GenerationSettings providers={providers} options={options}
@@ -276,10 +354,21 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     }}>
       <Field label="Ответ"><textarea name="content" rows={8} maxLength={16000} defaultValue={action.item.content} required /></Field>
     </ActionDialog>}
-    {action?.type === 'delete' && <ActionDialog title="Удалить сообщение?" destructive submitLabel="Удалить" onClose={() => setAction(null)} action={async () => {
-      await api.remove(action.item.id)
-      await load()
-    }}><p>Сообщение будет удалено из истории чата.</p></ActionDialog>}
+    {action?.type === 'message-menu' && <Modal title="Действия с сообщением" className="message-menu" onClose={() => setAction(null)}>
+      <div className="dialog-form message-menu-actions">
+        <button type="button" className="button secondary" onClick={() => {
+          copy(messageText(action.item))
+          setAction(null)
+        }}><Copy size={17} />Копировать</button>
+        {canDeleteMessage(action.item) && <button type="button" className="button secondary message-delete-action" onClick={() => beginDeletion(action.item)}>
+          <Trash2 size={17} />Удалить
+        </button>}
+      </div>
+    </Modal>}
+    {action?.type === 'confirm-deletion' && <ActionDialog title="Удалить выбранные сообщения?" destructive submitLabel="Удалить"
+      onClose={() => setAction(null)} action={removeSelectedMessages}>
+      <p>Будет удалено сообщений: {selectedIds.length}.</p>
+    </ActionDialog>}
     {action?.type === 'versions' && <Modal title="Версии ответов" onClose={() => setAction(null)}>
       <div className="dialog-form version-list">
         <ErrorNotice error={versionsError} />
@@ -287,8 +376,6 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         {versions?.length === 0 && <p>Предыдущих версий пока нет.</p>}
         {versions?.map((version) => <article key={version.id} className="version">
           <b>Ответ #{version.id}</b><MessageContent>{version.content}</MessageContent>
-          {version.variant_group_id != null && !messages?.some((item) => item.is_current && sameId(item.variant_group_id, version.variant_group_id)) &&
-            <button type="button" className="button secondary" onClick={() => { setAction(null); applyReply(version) }}>Восстановить вариант</button>}
         </article>)}
       </div>
     </Modal>}

@@ -1,37 +1,47 @@
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Copy, Pencil, RotateCcw, Trash2, UserRound } from 'lucide-react'
+import { Pencil, RotateCcw, UserRound } from 'lucide-react'
 import { messageText } from '../../api/errors'
 import BotAvatar from '../../components/BotAvatar'
 import { IconButton } from '../../components/Controls'
+import useMessageMenu from './useMessageMenu'
 
 const markdownPlugins = [remarkGfm]
 
-export function MessageContent({ children }) {
+export function MessageContent({ children, selectable = false }) {
   return <div className="markdown">
     <Markdown remarkPlugins={markdownPlugins} disallowedElements={['img']} components={{
-      a: ({ node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
+      a: ({ node, children, ...props }) => selectable ? <span>{children}</span> : <a {...props} target="_blank" rel="noreferrer noopener">{children}</a>,
     }}>{children}</Markdown>
   </div>
 }
 
-export default function Message({ message, bot, botName, busy, canRegenerate, copy, edit, remove, onRegenerate, variantControls, previewing, articleRef }) {
+export default function Message({
+  message, bot, busy, canEdit, canRegenerate, edit, onRegenerate, openMenu, selection, variantControls, previewing, articleRef,
+}) {
   const user = message.role === 'user'
-  const greeting = message.kind === 'greeting'
   const failed = message.kind === 'generation_error'
   const content = messageText(message)
-  return <article ref={articleRef} className={`message ${user ? 'user-message' : 'assistant-message'} ${failed ? 'failed-message' : ''}`}>
+  const menu = useMessageMenu(openMenu ? () => openMenu(message) : null)
+  const selecting = Boolean(selection)
+  const canSelect = selecting && Boolean(selection.toggle)
+
+  return <article ref={articleRef} {...menu}
+    className={`message ${user ? 'user-message' : 'assistant-message'} ${failed ? 'failed-message' : ''}${openMenu ? ' message-with-menu' : ''}${selecting ? ' message-selecting' : ''}${selection?.checked ? ' message-selected' : ''}`}
+    onClick={canSelect ? (event) => {
+      if (!(event.target instanceof HTMLInputElement)) selection.toggle()
+    } : undefined}>
+    {selecting && (canSelect ? <input className="message-select" type="checkbox" checked={selection.checked}
+      aria-label={`Выбрать сообщение: ${content.slice(0, 70)}`} onChange={selection.toggle} /> : <span aria-hidden="true" />)}
     {user ? <span className="message-avatar" aria-hidden="true"><UserRound size={19} /></span> :
       <BotAvatar bot={bot} className="message-avatar" />}
     <div className="message-main">
-      <header className="message-author">{user ? 'Вы' : botName}{failed && <span>Ошибка генерации</span>}</header>
-      {user ? <p className="user-content">{content}</p> : <MessageContent>{content}</MessageContent>}
+      {failed && <p className="message-status">Ошибка генерации</p>}
+      {user ? <p className="user-content">{content}</p> : <MessageContent selectable={selecting}>{content}</MessageContent>}
       {variantControls}
-      {!message.pending && <div className="message-actions">
-        <IconButton icon={Copy} label="Копировать сообщение" onClick={() => copy(content)} />
-        {!user && !greeting && !failed && <IconButton icon={Pencil} label="Редактировать ответ" disabled={busy || previewing} onClick={() => edit(message)} />}
+      {!selecting && (canEdit || canRegenerate) && <div className="message-actions">
+        {canEdit && <IconButton icon={Pencil} label="Редактировать ответ" disabled={busy || previewing} onClick={() => edit(message)} />}
         {canRegenerate && <IconButton icon={RotateCcw} label="Повторить генерацию" disabled={busy} onClick={() => onRegenerate(message)} />}
-        {!greeting && <IconButton icon={Trash2} label="Удалить сообщение" disabled={busy || previewing} onClick={() => remove(message)} />}
       </div>}
     </div>
   </article>

@@ -16,7 +16,7 @@ export function Loading({ children = 'Загрузка…' }) {
   return <div className="loading" role="status"><LoaderCircle size={19} className="spin" />{children}</div>
 }
 
-export function Modal({ title, onClose, children, busy = false }) {
+export function Modal({ title, onClose, children, busy = false, className }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const dialog = ref.current
@@ -28,7 +28,7 @@ export function Modal({ title, onClose, children, busy = false }) {
     }
   }, [])
 
-  return <dialog ref={ref} aria-label={title} onCancel={(event) => {
+  return <dialog ref={ref} className={className} aria-label={title} onCancel={(event) => {
     event.preventDefault()
     if (!busy) onClose()
   }}>

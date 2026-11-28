@@ -29,8 +29,8 @@
 .list-text h2 { font-size: .97rem; overflow-wrap: anywhere; }
 .list-text p { margin-top: 5px; color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-default { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--muted); font-size: .87rem; }
-.default-model-button[aria-pressed="true"] { color: var(--accent); }
-.default-model-button[aria-pressed="true"] svg { fill: currentColor; }
+.default-choice-button[aria-pressed="true"] { color: var(--accent); }
+.default-choice-button[aria-pressed="true"] svg { fill: currentColor; }
 .group-title { display: flex; align-items: center; gap: 9px; font-size: 1.2rem; margin-block: 25px 13px; }
 .group-title svg { color: var(--accent); }
 .advanced { border: 1px solid var(--line); border-radius: 9px; padding: 0 12px; }
