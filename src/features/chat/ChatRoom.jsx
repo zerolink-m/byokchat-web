@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { History, RefreshCw, Trash2 } from 'lucide-react'
+import { History, RefreshCw, Settings2 } from 'lucide-react'
 import { sameId } from '../../api/client'
 import { canReplayGeneration } from '../../api/errors'
 import { conversations, messageApi } from '../../api/resources'
@@ -7,6 +7,7 @@ import { ErrorNotice, Field, IconButton, Loading, Modal } from '../../components
 import BotAvatar from '../../components/BotAvatar'
 import { ActionDialog } from '../settings/SettingsUI'
 import Composer from './Composer'
+import GenerationSettings from './GenerationSettings'
 import { modelIds } from '../settings/modelPreferences'
 import Message, { MessageContent } from './Message'
 import ReplyMessage from './ReplyMessage'
@@ -83,6 +84,16 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   useEffect(() => {
     if (followRef.current && threadRef.current) threadRef.current.scrollTop = threadRef.current.scrollHeight
   }, [messages, pending, delta])
+
+  useEffect(() => {
+    const thread = threadRef.current
+    if (!('ResizeObserver' in window)) return
+    const observer = new ResizeObserver(() => {
+      if (followRef.current) thread.scrollTop = thread.scrollHeight
+    })
+    observer.observe(thread)
+    return () => observer.disconnect()
+  }, [])
 
   const explicitProvider = providers.find((item) => sameId(item.id, selection?.provider_id))
   const previousProvider = providers.find((item) => sameId(item.id, chat?.provider_id))
@@ -210,7 +221,8 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
           setVariantRevision((value) => value + 1)
         }} />
         <IconButton icon={History} label="Версии ответов" disabled={!messages || Boolean(pending)} onClick={openVersions} />
-        <IconButton icon={Trash2} label="Удалить чат" disabled={!messages || Boolean(pending)} onClick={() => setAction({ type: 'delete-chat' })} />
+        <IconButton icon={Settings2} label="Параметры генерации" disabled={Boolean(pending)}
+          onClick={() => setAction({ type: 'settings' })} />
       </div>
     </header>
     <div className="thread" ref={threadRef} onScroll={(event) => {
@@ -243,15 +255,21 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         <ErrorNotice error={error} />
         {notice && <p className="notice" role="status">{notice}</p>}
         {retry && !pending && <button type="button" className="button secondary retry-button" onClick={() => run(retry)}>Повторить запрос</button>}
-        <Composer draft={draft} setDraft={setDraft} submit={submit} providers={providers} options={options}
-          nsfw={typeof chat?.nsfw_mode === 'boolean' ? { enabled: chat.nsfw_mode, editable: canEditNsfw } : null}
-          selection={{ provider_id: selectedProvider?.id, model: chosen }} saveSettings={async (updated, values, nsfwMode) => {
-            if (typeof nsfwMode === 'boolean') await updateChatMode(nsfwMode)
-            setSelection(updated)
-            setOptions(values)
-          }} openProviders={openProviders} busy={Boolean(pending)} disabled={!messages} stop={() => controllerRef.current?.abort()} />
+        <Composer draft={draft} setDraft={setDraft} submit={submit} modelReady={Boolean(chosen)}
+          busy={Boolean(pending)} disabled={!messages} stop={() => controllerRef.current?.abort()} />
       </div>
     </div>
+    {action?.type === 'settings' && <GenerationSettings providers={providers} options={options}
+      nsfw={typeof chat?.nsfw_mode === 'boolean' ? { enabled: chat.nsfw_mode, editable: canEditNsfw } : null}
+      selection={{ provider_id: selectedProvider?.id, model: chosen }} save={async (updated, values, nsfwMode) => {
+        if (typeof nsfwMode === 'boolean') await updateChatMode(nsfwMode)
+        setSelection(updated)
+        setOptions(values)
+      }} openProviders={openProviders} onClose={() => setAction(null)}
+      deleteChat={messages ? async () => {
+        await conversations.remove(id)
+        onRemoved(id)
+      } : undefined} />}
     {action?.type === 'edit' && <ActionDialog title="Редактировать ответ" onClose={() => setAction(null)} action={async (form) => {
       await api.save({ content: form.get('content') }, action.item.id)
       await load()
@@ -262,10 +280,6 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       await api.remove(action.item.id)
       await load()
     }}><p>Сообщение будет удалено из истории чата.</p></ActionDialog>}
-    {action?.type === 'delete-chat' && <ActionDialog title="Удалить чат?" destructive submitLabel="Удалить" onClose={() => setAction(null)} action={async () => {
-      await conversations.remove(id)
-      onRemoved(id)
-    }}><p>Чат и его история будут удалены.</p></ActionDialog>}
     {action?.type === 'versions' && <Modal title="Версии ответов" onClose={() => setAction(null)}>
       <div className="dialog-form version-list">
         <ErrorNotice error={versionsError} />
