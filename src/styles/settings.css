@@ -72,7 +72,7 @@
 .theme-preview-messages i:last-child { width: 81%; background: var(--panel); border: 1px solid var(--line); }
 .theme-preview-composer { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); }
 .theme-preview-composer i { width: 31%; height: 3px; }
-.theme-preview-composer svg { padding: 2px; border-radius: 3px; color: var(--on-accent); background: var(--accent); }
+.theme-preview-composer svg { padding: 2px; border-radius: 3px; color: var(--on-primary); background: var(--primary-fill); }
 
 @media (max-width: 690px) {
   .settings-heading { align-items: flex-start; flex-direction: column; }
