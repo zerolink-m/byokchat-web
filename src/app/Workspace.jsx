@@ -109,6 +109,19 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
     navigate('chat', item.id)
   }
 
+  function removeChat(id) {
+    setChats((all) => all.filter((item) => !sameId(item.id, id)))
+  }
+
+  async function deleteChat(id) {
+    try {
+      await conversations.remove(id)
+    } catch (error) {
+      if (error.status !== 404) throw error
+    }
+    removeChat(id)
+  }
+
   function refreshChat(id) {
     conversations.get(id).then((item) => setChats((all) => {
       const existing = all.find((entry) => sameId(entry.id, id))
@@ -137,7 +150,7 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
         updateChatMode={(mode) => updateChatMode(route.chatId, mode)}
         backButton={<IconButton icon={ChevronLeft} label="К списку чатов" className="mobile-only" onClick={() => navigate('chat')} />}
         onChatUpdated={refreshChat} onLatestMessage={savePreview} onRemoved={(id) => {
-          setChats((all) => all.filter((item) => !sameId(item.id, id)))
+          removeChat(id)
           navigate('chat')
         }} /> : <>
         <header className="topbar">
@@ -154,7 +167,7 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
           {settingsOpen && <AppearancePage theme={theme} onThemeChange={onThemeChange} />}
           {!loading && route.page === 'chat' &&
             <ChatHome bots={bots} providers={providers} chats={chats} previews={previews} loadPreview={loadPreview}
-              newChat={() => chooseChat()} open={navigate} />}
+              newChat={() => chooseChat()} open={navigate} deleteChat={deleteChat} />}
           {!loading && route.page === 'bots' &&
             <BotsPage items={bots} user={user} onSaved={savedBot} onRemoved={removeBot} newChat={chooseChat} />}
           {!loading && route.page === 'providers' &&
