@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, History, RefreshCw, Settings2, Trash2 } from 'lucide-react'
 import { sameId } from '../../api/client'
 import { canReplayGeneration, messageText } from '../../api/errors'
@@ -7,22 +7,35 @@ import { ErrorNotice, Field, IconButton, Loading, Modal } from '../../components
 import BotAvatar from '../../components/BotAvatar'
 import { ActionDialog } from '../settings/SettingsUI'
 import Composer from './Composer'
+import ChatTransfer from './ChatTransfer'
+import GenerationOrb from './GenerationOrb'
 import GenerationSettings from './GenerationSettings'
 import { modelIds } from '../settings/modelPreferences'
 import Message, { MessageContent } from './Message'
 import MessageDeletion, { canDeleteMessage, selectedMessageIds, toggleMessageSelection } from './MessageDeletion'
 import ReplyMessage from './ReplyMessage'
+import { combinePromptTemplates, promptLength, promptLimit, readPromptSelection, savePromptSelection } from './promptSelection'
+import { useChatDiorama } from './useChatDiorama'
+import '../../styles/chat-motion.css'
+import '../../styles/chat-diorama-stage.css'
+
+const ChatScene = lazy(() => import('./ChatScene'))
 
 function compareMessages(a, b) {
   const positionDifference = BigInt(a.position ?? a.id) - BigInt(b.position ?? b.id)
   return Math.sign(Number(positionDifference || (BigInt(a.id) - BigInt(b.id))))
 }
 
-function mergeReply(items, reply, userMessage, replacedId) {
+function latestActiveMessage(items) {
+  return items?.findLast((item) => item.is_current && item.kind !== 'generation_error')
+}
+
+function mergeReply(items, reply, userMessage, replacedId, removedErrorId) {
   const updated = []
   for (const item of items ?? []) {
-    if (sameId(item.id, reply.id) || sameId(item.id, userMessage?.id)) continue
-    if (reply.is_current && item.is_current && (sameId(item.variant_group_id, reply.variant_group_id) || sameId(item.id, replacedId))) {
+    if (sameId(item.id, reply.id) || sameId(item.id, userMessage?.id) || sameId(item.id, removedErrorId)) continue
+    if (reply.kind !== 'generation_error' && reply.is_current && item.is_current &&
+        (sameId(item.variant_group_id, reply.variant_group_id) || sameId(item.id, replacedId))) {
       if (item.kind === 'generation_error') updated.push({ ...item, is_current: false })
     } else {
       updated.push(item)
@@ -37,7 +50,7 @@ function requestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export default function ChatRoom({ id, chat, bot, providers, defaultModel, openProviders, onChatUpdated, onLatestMessage, onRemoved, backButton, canEditNsfw, updateChatMode, compact }) {
+export default function ChatRoom({ id, userId, promptCatalog, chat, bot, providers, defaultModel, openProviders, onChatUpdated, onLatestMessage, onRemoved, backButton, canEditNsfw, updateChatMode, compact, animateChat }) {
   const api = useMemo(() => messageApi(id), [id])
   const botName = bot?.name || `Чат #${id}`
   const [messages, setMessages] = useState(null)
@@ -47,6 +60,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   const [draft, setDraft] = useState('')
   const [selection, setSelection] = useState(null)
   const [options, setOptions] = useState({})
+  const [selectedPrompts, setSelectedPrompts] = useState(() => readPromptSelection(userId, id))
   const [pending, setPending] = useState(null)
   const [delta, setDelta] = useState('')
   const [retry, setRetry] = useState(null)
@@ -56,11 +70,29 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   const [preview, setPreview] = useState(null)
   const [deletion, setDeletion] = useState(null)
   const [variantRevision, setVariantRevision] = useState(0)
+  const [messageMotion, setMessageMotion] = useState(null)
   const composerInput = useRef(null)
   const controllerRef = useRef(null)
   const threadRef = useRef(null)
   const followRef = useRef(true)
   const loadSequence = useRef(0)
+  const generating = pending?.settled ? null : pending
+  const diorama = useChatDiorama(animateChat, Boolean(messages), Boolean(generating), Boolean(delta), threadRef)
+  const playScene = diorama.trigger
+
+  useEffect(() => {
+    if (action) playScene('menu')
+  }, [action, playScene])
+
+  useEffect(() => {
+    if (!diorama.active) setMessageMotion(null)
+  }, [diorama.active])
+
+  function animateMessage(messageId, effect, previous, direction) {
+    if (!diorama.active) return
+    setMessageMotion((current) => ({ id: messageId, effect, previous, revision: (current?.revision ?? 0) + 1 }))
+    playScene(effect, { messageId, direction })
+  }
 
   function keepComposerFocus(event) {
     if (event.button === 0 && document.activeElement === composerInput.current) {
@@ -75,11 +107,11 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     const sequence = ++loadSequence.current
     setLoadError(null)
     try {
-      const list = await api.list()
+      const list = (await api.list()).sort(compareMessages)
       if (sequence === loadSequence.current) {
         setMessages(list)
         onLatestMessage(id, list.at(-1))
-        const latest = list.findLast((item) => item.is_current)
+        const latest = latestActiveMessage(list)
         setPreview((current) => sameId(latest?.variant_group_id, current?.groupId) && !sameId(latest.id, current.id) ? current : null)
       }
     } catch (failure) {
@@ -114,7 +146,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
   const models = modelIds(selectedProvider)
   const requestedModel = explicitProvider ? selection.model : previousProvider ? chat.model : defaultModel?.model
   const chosen = models.includes(requestedModel) ? requestedModel : models[0]
-  const latestMessage = messages?.findLast((item) => item.is_current)
+  const latestMessage = latestActiveMessage(messages)
   const activePreview = sameId(latestMessage?.variant_group_id, preview?.groupId) ? preview : null
   const selectionRows = deletion?.variant ? (messages ?? []).map((message) => (
     message.is_current && sameId(message.variant_group_id, deletion.variant.variant_group_id) ? deletion.variant : message
@@ -127,7 +159,19 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     if (selectingMessages) threadRef.current?.querySelector('.message-selected .message-select')?.focus({ preventScroll: true })
   }, [selectingMessages])
 
-  const generationOptions = () => chosen && selectedProvider && { ...options, provider_id: selectedProvider.id, model: chosen }
+  function generationOptions() {
+    if (!chosen || !selectedProvider) return null
+    if (!promptCatalog.items && Object.keys(selectedPrompts).length) {
+      setError('Не удалось получить выбранные шаблоны. Проверьте шаблоны в параметрах генерации.')
+      return null
+    }
+    const prompt = combinePromptTemplates(promptCatalog.items, selectedPrompts)
+    if (promptLength(prompt) > promptLimit) {
+      setError('Общая инструкция длиннее 16 000 символов. Сократите её в параметрах генерации.')
+      return null
+    }
+    return { ...options, provider_id: selectedProvider.id, model: chosen, ...(prompt ? { prompt } : {}) }
+  }
 
   async function run(operation) {
     if (controllerRef.current || deletion) return
@@ -150,6 +194,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         loadSequence.current++
         setMessages((items) => mergeReply(items, reply))
         setPreview(null)
+        animateMessage(reply.id, 'apply')
         if (!operation.key) {
           setNotice('Основной вариант ответа обновлён.')
           await load()
@@ -163,6 +208,10 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       }
       followRef.current = true
       if (next.content) setDraft((text) => text.trim() === next.content ? '' : text)
+      if (next.continuation) playScene('extend', { messageId: next.target })
+      else if (next.retryingError) playScene('retry', { messageId: next.target })
+      else if (next.content) playScene('launch', { text: next.content })
+      else playScene('fold', { messageId: next.target })
 
       if (next.continuation) {
         const reply = await api.continueReply(next.target, next.options, stream)
@@ -171,16 +220,21 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         }
         loadSequence.current++
         setMessages((items) => items.map((item) => sameId(item.id, reply.id) ? reply : item))
+        animateMessage(reply.id, 'extend')
         onLatestMessage(id, reply)
         onChatUpdated(id)
         return
       }
 
-      const result = next.target
+      const { data: result, metadata } = next.target
         ? await api.regenerate(next.target, next.options, stream)
         : await api.send(next.content, next.options, stream)
-      if (!result.assistant_message) throw new Error('API не вернул сохранённый ответ.')
-      setMessages((items) => mergeReply(items, result.assistant_message, result.user_message, next.target))
+      if (!result?.assistant_message) throw new Error('API не вернул сохранённый ответ.')
+      loadSequence.current++
+      setMessages((items) => mergeReply(items, result.assistant_message, result.user_message,
+        next.replacedReplyId ?? next.target, metadata?.removed_generation_error_id))
+      animateMessage(result.assistant_message.id, result.assistant_message.kind === 'generation_error' ? 'fracture' : 'arrive')
+      if (diorama.active) setPending({ ...next, settled: true })
       await load()
       onChatUpdated(id)
     } catch (failure) {
@@ -200,16 +254,21 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
           setPreview(null)
           setVariantRevision((value) => value + 1)
         }
+      } else if (savedResponse?.kind === 'generation_error') {
+        loadSequence.current++
+        setMessages((items) => mergeReply(items, savedResponse, failure.data.user_message))
+        animateMessage(savedResponse.id, 'fracture')
+        if (diorama.active) setPending({ ...next, settled: true })
       } else if (failure.name === 'AbortError') {
         setNotice('Ожидание остановлено. Если сервер сохранит ответ, он появится после обновления чата.')
         setRetry(next)
       } else {
         setError(failure)
-        if (!savedResponse && canReplayGeneration(failure)) setRetry(next)
-        else if (!savedResponse && next.content) setDraft((text) => text || next.content)
+        if (canReplayGeneration(failure)) setRetry(next)
+        else if (failure.code !== '398' && next.content) setDraft((text) => text || next.content)
       }
       await load()
-      if (savedResponse || next !== operation) onChatUpdated(id)
+      if (savedResponse || next !== operation || failure.code === '398') onChatUpdated(id)
     } finally {
       controllerRef.current = null
       setPending(null)
@@ -231,11 +290,23 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     }
   }
 
-  function continueReply(message) {
+  function retryGeneration(message) {
     const generation = generationOptions()
-    if (generation && !activePreview && sameId(message.id, latestMessage?.id)) {
-      run(retry?.continuation && sameId(retry.target, message.id)
-        ? retry : { continuation: true, target: message.id, options: generation, key: requestKey() })
+    if (!generation) return
+    const replacedReplyId = latestMessage?.role === 'assistant' && sameId(latestMessage.reply_to_id, message.reply_to_id)
+      ? latestMessage.id : undefined
+    run({ target: message.id, replacedReplyId, retryingError: true, options: generation, key: requestKey() })
+  }
+
+  function continueReply(message) {
+    if (activePreview || !sameId(message.id, latestMessage?.id)) return
+    if (retry?.continuation && sameId(retry.target, message.id)) {
+      run(retry)
+      return
+    }
+    const generation = generationOptions()
+    if (generation) {
+      run({ continuation: true, target: message.id, options: generation, key: requestKey() })
     }
   }
 
@@ -256,8 +327,9 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     api.versions().then(setVersions).catch(setVersionsError)
   }
 
-  function previewReply(reply, main) {
+  function previewReply(reply, main, previous, direction) {
     if (controllerRef.current || !sameId(main.id, latestMessage?.id)) return
+    animateMessage(reply.id, direction > 0 ? 'next' : 'previous', previous.content, direction)
     setPreview(sameId(reply.id, main.id) ? null : { id: reply.id, groupId: main.variant_group_id })
   }
 
@@ -319,7 +391,13 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     setNotice(`Удалено сообщений: ${deleted.size}.`)
   }
 
-  return <div className="room">
+  const waitingLabel = pending?.applying ? 'Применяем вариант…' : pending?.continuation ? 'Продолжаем ответ…' : 'Готовим ответ…'
+
+  return <div ref={diorama.roomRef} className="room" data-chat-motion={animateChat || undefined} data-chat-ready={Boolean(messages) || undefined}
+    data-generating={generating?.applying ? 'apply' : generating ? 'reply' : undefined} data-motion-impact={diorama.sceneEvent?.effect}>
+    {diorama.active && <Suspense fallback={null}><ChatScene event={diorama.sceneEvent} /></Suspense>}
+    {diorama.active && diorama.transfer && <ChatTransfer key={diorama.transfer.revision}
+      flight={diorama.transfer} onFinish={diorama.finishTransfer} />}
     <header className="topbar chat-topbar">
       <div className="topbar-start">{backButton}<BotAvatar bot={bot} className="chat-heading-avatar" /><h1 title={botName}>{botName}</h1></div>
       <div className="topbar-actions">
@@ -335,6 +413,7 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     <div className="thread" ref={threadRef} onScroll={(event) => {
       const node = event.currentTarget
       followRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 90
+      diorama.scroll(node)
     }}>
       <div className="thread-inner">
         {loadError && <div className="form-stack"><ErrorNotice error={loadError} /><button type="button" className="button secondary" onClick={load}>Повторить</button></div>}
@@ -342,8 +421,11 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         {messages?.length === 0 && <p className="empty-thread">Здесь появятся сообщения этого чата.</p>}
         {selectionRows.map((message) => {
           const isLatest = !deletion && sameId(latestMessage?.id, message.id) && message.role === 'assistant' && message.kind !== 'greeting'
+          const folding = generating && !pending.applying && !pending.continuation &&
+            (sameId(pending.target, message.id) || sameId(pending.replacedReplyId, message.id))
           const props = {
             message, bot, busy: Boolean(pending), compact: compact && isLatest,
+            animated: diorama.active, motion: messageMotion, motionStage: folding ? 'fold' : undefined,
             canEdit: isLatest && message.kind === 'text',
             canContinue: isLatest && message.kind === 'text' && message.is_current === true,
             continuationDisabled: !chosen,
@@ -352,6 +434,8 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
             edit: (item) => setAction({ type: 'edit', item }),
             openMenu: !deletion && !pending ? openMessageMenu : null,
             onRegenerate: regenerate,
+            onRetryGeneration: message.kind === 'generation_error' ? retryGeneration : undefined,
+            retryDisabled: !chosen,
             composerFocusHandlers,
           }
           const selectionProps = deletion ? {
@@ -360,12 +444,17 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
           } : null
           return isLatest && message.variant_group_id != null
             ? <ReplyMessage key={`main-${message.variant_group_id}`} {...props} api={api} revision={variantRevision}
-              preview={activePreview} onPreview={previewReply} onApply={applyReply} />
+              preview={activePreview} onPreview={previewReply} onApply={applyReply}
+              onDisclosure={(messageId) => playScene('menu', { messageId })} />
             : <Message key={message.id} {...props} selection={selectionProps} />
         })}
-        {pending?.content && !pending.applying && <Message message={{ role: 'user', content: pending.content, pending: true }} />}
-        {pending && (delta ? <Message message={{ role: 'assistant', content: delta, pending: true }} bot={bot} /> :
-          <Loading>{pending.applying ? 'Применяем вариант…' : pending.continuation ? 'Продолжаем ответ…' : 'Готовим ответ…'}</Loading>)}
+        {generating?.content && !pending.applying && <Message message={{ role: 'user', content: pending.content, pending: true }}
+          animated={diorama.active} motionStage="launch" />}
+        {generating && (delta ? <Message message={{ role: 'assistant', content: delta, pending: true }} bot={bot}
+          animated={diorama.active} motionStage="stream" /> : diorama.active ? <GenerationOrb bot={bot}
+          mode={pending.retryingError ? 'retry' : pending.continuation ? 'extend' : undefined}>{waitingLabel}</GenerationOrb> :
+          <Loading>{waitingLabel}</Loading>)}
+        {diorama.closingChamber && <GenerationOrb bot={bot} closing />}
       </div>
     </div>
     <div className="composer-area">
@@ -383,9 +472,14 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       </div>
     </div>
     {action?.type === 'settings' && <GenerationSettings providers={providers} options={options}
+      promptCatalog={promptCatalog} selectedPrompts={selectedPrompts}
       nsfw={typeof chat?.nsfw_mode === 'boolean' ? { enabled: chat.nsfw_mode, editable: canEditNsfw } : null}
-      selection={{ provider_id: selectedProvider?.id, model: chosen }} save={async (updated, values, nsfwMode) => {
+      selection={{ provider_id: selectedProvider?.id, model: chosen }} save={async (updated, values, nsfwMode, prompts) => {
         if (typeof nsfwMode === 'boolean') await updateChatMode(nsfwMode)
+        if (prompts !== selectedPrompts) {
+          savePromptSelection(userId, id, prompts)
+          setSelectedPrompts(prompts)
+        }
         setSelection(updated)
         setOptions(values)
       }} openProviders={openProviders} onClose={() => setAction(null)}
@@ -394,8 +488,9 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         onRemoved(id)
       } : undefined} />}
     {action?.type === 'edit' && <ActionDialog title="Редактировать ответ" onClose={() => setAction(null)} action={async (form) => {
-      await api.save({ content: form.get('content') }, action.item.id)
+      const saved = await api.save({ content: form.get('content') }, action.item.id)
       await load()
+      animateMessage(saved?.id ?? action.item.id, 'apply')
     }}>
       <Field label="Ответ"><textarea name="content" rows={8} maxLength={16000} defaultValue={action.item.content} required /></Field>
     </ActionDialog>}

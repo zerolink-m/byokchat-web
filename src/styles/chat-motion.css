@@ -1,0 +1,592 @@
+.generation-orb-scene, .generation-orb[data-orb-mode="closing"], .message-motion-previous, .cassette-hardware { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .room[data-chat-motion] {
+    --flight-ease: cubic-bezier(.15, .78, .22, 1);
+    --cassette-ease: cubic-bezier(.22, .76, .12, 1);
+    --cassette-dark: color-mix(in srgb, var(--panel) 70%, black);
+    --cassette-edge: color-mix(in srgb, var(--line) 78%, var(--text));
+    --cassette-bright: color-mix(in srgb, var(--text) 52%, var(--panel));
+    --cassette-face: color-mix(in srgb, var(--panel) 95%, var(--accent));
+    --cassette-rib: repeating-linear-gradient(90deg, transparent 0 2px, var(--cassette-edge) 2px 3px, transparent 3px 4px);
+    --motion-light: color-mix(in srgb, var(--accent) 56%, transparent);
+  }
+
+  .room[data-chat-motion] .thread {
+    overflow-x: hidden;
+    background:
+      linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% - 1px), var(--line) calc(100% - 1px))
+        center / min(calc(100% - 16px), 890px) 100% no-repeat,
+      linear-gradient(90deg, var(--panel) 0 4px, transparent 4px calc(100% - 4px), var(--panel) calc(100% - 4px))
+        center / min(calc(100% - 10px), 896px) 100% no-repeat;
+  }
+  .room[data-chat-motion][data-chat-ready] .thread { animation: chat-fly-in 920ms var(--flight-ease) backwards; }
+  .room[data-chat-motion] .chat-topbar { animation: chat-dock-in 700ms var(--flight-ease) backwards; }
+  .room[data-chat-motion] .composer-area { animation: chat-composer-in 720ms 90ms var(--flight-ease) backwards; }
+  .room[data-chat-motion] dialog[open] { animation: chat-panel-in 560ms var(--flight-ease) backwards; }
+  .room[data-chat-motion] .reply-variant-controls:not([hidden]) { animation: chat-controls-in 500ms var(--flight-ease) backwards; }
+  .room[data-chat-motion] :is(.notice, .message-deletion) { animation: chat-panel-in 480ms var(--flight-ease) backwards; }
+  .room[data-chat-motion] .chat-topbar .chat-heading-avatar { animation: chat-avatar-dock 850ms 90ms var(--cassette-ease) backwards; }
+  .room[data-chat-motion] .message-avatar-column:has(.message-actions) .message-actions {
+    transform-origin: 50% 0;
+    animation: chat-tool-rack 530ms var(--cassette-ease) backwards;
+  }
+  .room[data-chat-motion] .composer {
+    position: relative;
+    border-radius: 8px;
+    border-color: var(--cassette-edge);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--cassette-bright) 27%, transparent), 0 4px 0 var(--cassette-dark);
+    transition: transform 230ms var(--cassette-ease), border-color 180ms ease;
+  }
+  .room[data-chat-motion] .composer::before {
+    position: absolute;
+    content: '';
+    pointer-events: none;
+    inset-inline: 5px;
+    inset-block-end: -5px;
+    height: 3px;
+    background: var(--cassette-rib);
+  }
+  .room[data-chat-motion] .composer:focus-within { border-color: var(--accent); }
+  .room[data-chat-motion] .composer:has(.send-button:active) { transform: perspective(660px) rotateX(-7deg) scaleX(.985); }
+  .room[data-chat-motion] :is(.chat-topbar, .message-actions, .reply-variant-controls, .message-avatar-column, .composer) button:active:not(:disabled) {
+    transform: perspective(350px) translateZ(-18px) rotateX(-19deg) scale(.92);
+  }
+  .room[data-chat-motion] :is(.chat-topbar, .message-actions, .reply-variant-controls, .message-avatar-column, .composer) button {
+    transition: transform 260ms cubic-bezier(.15, .95, .25, 1.32), color 140ms ease, background 140ms ease, border-color 140ms ease;
+  }
+
+  .room[data-chat-motion] .message-motion {
+    position: relative;
+    perspective: 700px;
+    transform-origin: 50% 12%;
+    transition: transform 650ms var(--flight-ease), opacity 380ms ease;
+  }
+  .room[data-chat-motion] .message-motion-content,
+  .room[data-chat-motion] .message-motion-previous {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    padding: 12px 16px;
+    border: 1px solid var(--cassette-edge);
+    border-radius: 6px;
+    background: linear-gradient(147deg, var(--cassette-face), var(--panel) 58%);
+    box-shadow: 0 3px 0 var(--cassette-dark), inset 0 1px 0 color-mix(in srgb, var(--cassette-bright) 40%, transparent);
+  }
+  .room[data-chat-motion] .user-message .message-motion-content {
+    border-inline-start: 3px solid var(--accent);
+    background: var(--raised);
+  }
+  .room[data-chat-motion] .assistant-message .message-avatar {
+    border-radius: 8px;
+    border-color: var(--cassette-edge);
+    background: var(--panel);
+    box-shadow: inset 0 0 0 3px var(--cassette-dark), 0 2px 0 var(--cassette-dark);
+    transition: transform 230ms var(--cassette-ease);
+  }
+  .room[data-chat-motion] .cassette-hardware {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    perspective: 540px;
+    transform-style: preserve-3d;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .room[data-chat-motion] .cassette-hardware > i {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+  }
+  .room[data-chat-motion] .cassette-glass {
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--cassette-bright) 22%, transparent), transparent 49%);
+    box-shadow: inset 0 -7px 14px color-mix(in srgb, var(--cassette-dark) 15%, transparent);
+  }
+  .room[data-chat-motion] .cassette-rail {
+    inset-block: 4px;
+    width: 5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--cassette-dark) 15%, var(--cassette-edge) 56%, var(--cassette-dark) 82%);
+    box-shadow: 0 1px 0 var(--cassette-bright);
+  }
+  .room[data-chat-motion] .cassette-rail-left { --rail-side: -1; inset-inline-start: -2px; }
+  .room[data-chat-motion] .cassette-rail-right { --rail-side: 1; inset-inline-end: -2px; }
+  .room[data-chat-motion] .cassette-lock {
+    width: min(33px, 18%);
+    height: 6px;
+    inset-inline-end: 14px;
+    border: 1px solid var(--cassette-edge);
+    border-radius: 1px;
+    background: var(--cassette-rib), var(--cassette-dark);
+  }
+  .room[data-chat-motion] .cassette-lock-top { --lock-side: -1; inset-block-start: -3px; }
+  .room[data-chat-motion] .cassette-lock-bottom { --lock-side: 1; inset-block-end: -3px; }
+  .room[data-chat-motion] .cassette-shutter {
+    inset: 0;
+    opacity: 0;
+    border-radius: inherit;
+    transform-origin: 50% 100%;
+    background: repeating-linear-gradient(0deg, var(--cassette-dark) 0 4px, var(--cassette-edge) 4px 5px, var(--panel) 5px 8px);
+  }
+  .room[data-chat-motion] .cassette-fragments {
+    inset: -14px;
+    opacity: 0;
+    background: color-mix(in srgb, var(--cassette-bright) 52%, var(--danger));
+    clip-path: polygon(3% 30%, 12% 21%, 9% 44%, 3% 30%, 19% 73%, 24% 58%, 28% 80%, 19% 73%,
+      47% 22%, 52% 12%, 55% 26%, 47% 22%, 65% 79%, 61% 98%, 70% 91%, 65% 79%, 88% 36%, 96% 28%, 92% 49%, 88% 36%);
+  }
+  .room[data-chat-motion] [data-motion-effect="fracture"] .cassette-fragments {
+    animation: chat-fragments-scatter 940ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] .failed-message [data-motion-stage="fold"] .cassette-fragments {
+    animation: chat-fragments-return 720ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] .failed-message .cassette-glass {
+    background: color-mix(in srgb, var(--danger-bg) 57%, transparent);
+  }
+  .room[data-chat-motion] [data-motion-stage="fold"] .cassette-glass {
+    animation: chat-float-glass 560ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] [data-motion-stage="fold"] .cassette-rail {
+    animation: chat-rail-disengage 670ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] [data-motion-stage="fold"] .cassette-lock {
+    animation: chat-lock-off 480ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] :is([data-motion-effect="arrive"], [data-motion-effect="apply"], [data-motion-stage="launch"]) .cassette-rail {
+    animation: chat-rail-disengage 690ms var(--cassette-ease) reverse both;
+  }
+  .room[data-chat-motion] :is([data-motion-effect="arrive"], [data-motion-effect="apply"], [data-motion-stage="launch"]) .cassette-lock {
+    animation: chat-lock-on 740ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion][data-motion-impact="fracture"] .assistant-message:not(.failed-message):nth-last-child(2) .cassette-rail {
+    animation: chat-rail-disengage 670ms var(--cassette-ease) reverse both;
+  }
+  .room[data-chat-motion][data-motion-impact="fracture"] .assistant-message:not(.failed-message):nth-last-child(2) .cassette-lock {
+    animation: chat-lock-on 760ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] [data-motion-effect="extend"] .cassette-shutter {
+    animation: chat-hinge-shutter 930ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] [data-motion-effect="extend"] .cassette-lock-bottom {
+    animation: chat-lock-on 880ms 120ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] [data-motion-stage="stream"] .cassette-lock-top {
+    animation: chat-print-feed 1300ms linear infinite;
+  }
+  .room[data-chat-motion] [data-motion-stage="stream"] .markdown {
+    animation: chat-print-text 750ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] :is([data-motion-effect="next"], [data-motion-effect="previous"]) .cassette-rail {
+    animation: chat-rail-disengage 490ms var(--cassette-ease) reverse both;
+  }
+  .room[data-chat-motion] :is([data-motion-effect="next"], [data-motion-effect="previous"]) .cassette-shutter {
+    animation: chat-carousel-rack 510ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] .message-motion-content::after {
+    position: absolute;
+    z-index: -1;
+    inset: -5px -4px;
+    overflow: hidden;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+  }
+  .room[data-chat-motion] .thread[data-chat-scrolling] .message-motion:not([data-motion-stage]) {
+    transform: perspective(860px) rotateX(var(--chat-scroll-tilt, 0deg));
+    transition-duration: 220ms;
+  }
+  .room[data-chat-motion][data-motion-impact="entry"] .thread-inner > .message:nth-last-child(-n + 6) {
+    animation: chat-cassette-dock 840ms var(--entry-delay, 40ms) var(--cassette-ease) backwards;
+  }
+  .room[data-chat-motion][data-motion-impact="entry"] .thread-inner > .message:nth-last-child(2n) { --entry-delay: 110ms; }
+  .room[data-chat-motion][data-motion-impact="entry"] .thread-inner > .message:nth-last-child(3n) { --entry-delay: 185ms; }
+  .room[data-chat-motion]:is([data-motion-impact="launch"], [data-motion-impact="arrive"], [data-motion-impact="apply"])
+    .thread-inner > .message:nth-last-child(2):not(:has([data-motion-stage], [data-motion-effect])) .message-main {
+    transform-origin: 50% 100%;
+    animation: chat-neighbor-recoil 620ms 170ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion]:is([data-motion-impact="launch"], [data-motion-impact="arrive"], [data-motion-impact="apply"])
+    .thread-inner > .message:nth-last-child(3):not(:has([data-motion-stage], [data-motion-effect])) .message-main {
+    animation: chat-neighbor-recoil 590ms 230ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion]:is([data-motion-impact="launch"], [data-motion-impact="arrive"], [data-motion-impact="apply"])
+    .thread-inner > .message:nth-last-child(-n + 3) .message-avatar {
+    animation: chat-avatar-recoil 580ms 125ms var(--cassette-ease) both;
+  }
+
+  .room[data-chat-motion] [data-motion-stage="launch"] { animation: chat-launch 770ms var(--flight-ease) both; }
+  .room[data-chat-motion] [data-motion-stage="launch"] .message-motion-content::after,
+  .room[data-chat-motion] [data-motion-effect="arrive"]::after,
+  .room[data-chat-motion] [data-motion-effect="apply"]::after {
+    border: 1px solid var(--motion-light);
+    background: linear-gradient(110deg, transparent 12%, var(--motion-light), transparent 80%) 120% 50% / 230% 100% no-repeat;
+    box-shadow: 0 0 22px var(--motion-light);
+    animation: chat-shockwave 760ms var(--flight-ease) both;
+  }
+
+  .room[data-chat-motion] [data-motion-stage="fold"] {
+    opacity: .58;
+    transform: perspective(780px) rotateX(27deg) translateZ(-64px) scale(.94);
+  }
+  .room[data-chat-motion] [data-motion-stage="fold"] .message-motion-content::after {
+    background: repeating-linear-gradient(165deg, transparent 0 16px, var(--motion-light) 17px 18px, transparent 20px 34px);
+    animation: chat-shockwave 580ms ease-out both;
+  }
+  .room[data-chat-motion] [data-motion-effect="arrive"] { animation: chat-reply-arrive 820ms var(--flight-ease) both; }
+  .room[data-chat-motion] [data-motion-effect="apply"] { animation: chat-apply 730ms var(--flight-ease) both; }
+  .room[data-chat-motion] [data-motion-effect="extend"] {
+    transform-origin: 50% 0;
+    animation: chat-unfold 820ms var(--flight-ease) both;
+  }
+  .room[data-chat-motion] [data-motion-effect="extend"]::after,
+  .room[data-chat-motion] [data-motion-stage="stream"] .message-motion-content::after {
+    background: linear-gradient(0deg, transparent 0 25%, var(--motion-light) 45%, transparent 65%) 0 110% / 100% 275% no-repeat;
+    box-shadow: inset 0 0 16px var(--motion-light), 0 0 18px var(--motion-light);
+    animation: chat-stream-sweep 1100ms ease-out both;
+  }
+  .room[data-chat-motion] [data-motion-stage="stream"] { animation: chat-reply-arrive 740ms var(--flight-ease) both; }
+  .room[data-chat-motion] [data-motion-stage="stream"] .message-motion-content::after { animation-iteration-count: infinite; }
+
+  .room[data-chat-motion] [data-motion-effect="next"] { --turn: 1; }
+  .room[data-chat-motion] [data-motion-effect="previous"] { --turn: -1; }
+  .room[data-chat-motion] .message-motion-content:is([data-motion-effect="next"], [data-motion-effect="previous"]) {
+    backface-visibility: hidden;
+    animation: chat-cube-in 690ms var(--flight-ease) both;
+  }
+  .room[data-chat-motion] .message-motion-content:is([data-motion-effect="next"], [data-motion-effect="previous"])::after {
+    border: 1px solid var(--motion-light);
+    background: linear-gradient(90deg, var(--accent-bg), var(--panel));
+    animation: chat-shockwave 690ms var(--flight-ease) both;
+  }
+  .room[data-chat-motion] .message-motion-previous {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+    pointer-events: none;
+    animation: chat-cube-out 550ms ease-in both;
+  }
+
+  .room[data-chat-motion] [data-motion-effect="fracture"] { animation: chat-fracture 740ms var(--flight-ease) both; }
+  .room[data-chat-motion] [data-motion-effect="fracture"]::after {
+    background: var(--danger);
+    clip-path: polygon(0 41%, 24% 49%, 36% 26%, 53% 62%, 67% 46%, 100% 55%, 100% 59%, 66% 52%, 53% 70%, 36% 34%, 23% 55%, 0 46%);
+    animation: chat-crack 740ms var(--flight-ease) both;
+  }
+  .room[data-chat-motion] .failed-message [data-motion-stage="fold"] { opacity: .24; transform: perspective(550px) rotateY(-46deg) scale(.73); }
+
+  .room[data-chat-motion] .generation-orb {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(8px, 3vw, 24px);
+    width: min(100%, 560px);
+    justify-self: start;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--cassette-edge);
+    border-radius: 8px;
+    background:
+      linear-gradient(0deg, var(--cassette-dark) 0 4px, transparent 4px calc(100% - 4px), var(--cassette-dark) calc(100% - 4px)),
+      linear-gradient(90deg, var(--cassette-face), var(--panel));
+    box-shadow: 0 4px 0 var(--cassette-dark);
+    animation: chat-orb-gather 820ms var(--flight-ease) both;
+  }
+  .room[data-chat-motion] .generation-orb[data-orb-mode="retry"] { animation-name: chat-orb-retry; }
+  .room[data-chat-motion] .generation-orb[data-orb-mode="extend"] { animation-name: chat-unfold; }
+  .room[data-chat-motion] .generation-orb[data-orb-mode="closing"] {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: clamp(15px, 4vw, 40px);
+    inset-block-end: 30px;
+    width: auto;
+    pointer-events: none;
+    transform-origin: 28% 100%;
+    animation: chat-chamber-close 550ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] .generation-orb[data-orb-mode="closing"] .generation-orb-jaw {
+    animation: chat-chamber-unlock 290ms 80ms var(--cassette-ease) reverse both;
+  }
+  .room[data-chat-motion] .generation-orb[data-orb-mode="closing"] .generation-orbit {
+    animation: chat-orbit-collapse 390ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] .generation-orb[data-orb-mode="closing"] .generation-orb-feed { display: none; }
+  .room[data-chat-motion] .generation-orb .loading svg { display: none; }
+  .room[data-chat-motion] .generation-orb-scene {
+    position: relative;
+    display: grid;
+    width: clamp(84px, 24vw, 142px);
+    aspect-ratio: 1;
+    place-items: center;
+    perspective: 460px;
+    transform-style: preserve-3d;
+  }
+  .room[data-chat-motion] .generation-orb-bay {
+    position: absolute;
+    inset: 9px;
+    border: 1px solid var(--cassette-edge);
+    border-radius: 14%;
+    background: radial-gradient(circle, var(--bg) 42%, var(--cassette-dark) 43% 59%, var(--cassette-face) 60%);
+    box-shadow: inset 0 0 0 4px var(--cassette-dark);
+    transform: translateZ(-20px);
+  }
+  .room[data-chat-motion] .generation-orb-jaw {
+    position: absolute;
+    inset: 9px;
+    border: 1px solid var(--cassette-edge);
+    border-radius: 14%;
+    background: var(--cassette-rib), var(--cassette-dark);
+    transform: translateZ(30px) scaleY(.18);
+    animation: chat-chamber-unlock 950ms var(--cassette-ease) both;
+  }
+  .room[data-chat-motion] .generation-orb-jaw-top { transform-origin: center top; }
+  .room[data-chat-motion] .generation-orb-jaw-bottom { transform-origin: center bottom; animation-delay: 75ms; }
+  .room[data-chat-motion] .generation-orb-core {
+    display: grid;
+    width: 52%;
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    color: var(--accent);
+    background: radial-gradient(circle at 30% 20%, var(--accent-bg), var(--bg) 75%);
+    box-shadow: inset 0 0 12px var(--motion-light), 0 0 24px var(--motion-light);
+    animation: chat-core-breathe 1800ms ease-in-out infinite alternate;
+  }
+  .room[data-chat-motion] .generation-orb-avatar { width: 80%; aspect-ratio: 1; border-radius: 50%; }
+  .room[data-chat-motion] .generation-orbit {
+    position: absolute;
+    inset: 10%;
+    border: 5px solid var(--cassette-edge);
+    border-block-start-color: var(--cassette-bright);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--cassette-dark), 0 2px 0 var(--cassette-dark);
+    animation: chat-orbit 2300ms linear infinite;
+  }
+  .room[data-chat-motion] .generation-orbit-first { --orbit-x: 65deg; --orbit-y: 10deg; }
+  .room[data-chat-motion] .generation-orbit-second { --orbit-x: -59deg; --orbit-y: 35deg; inset: 14%; animation-duration: 2800ms; animation-direction: reverse; }
+  .room[data-chat-motion] .generation-orbit-third { --orbit-x: 25deg; --orbit-y: -68deg; inset: 17%; border-block-end-color: var(--accent); animation-duration: 3300ms; }
+  .room[data-chat-motion] .generation-orb-feed {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: 56%;
+    width: 42%;
+    height: 4px;
+    border: 1px solid var(--motion-light);
+    border-radius: 1px;
+    background: var(--accent-bg);
+    opacity: 0;
+    transform-origin: 0 50%;
+    animation: chat-print-feed 2050ms 540ms ease-out infinite;
+  }
+  .room[data-chat-motion] .generation-orb-feed-second { animation-delay: 820ms; inset-block-start: 63%; }
+  .room[data-chat-motion] .generation-orb-feed-third { animation-delay: 1100ms; inset-block-start: 71%; }
+
+  .room[data-chat-motion][data-generating] .composer { animation: chat-composer-pulse 950ms var(--flight-ease); }
+
+  @media (max-width: 540px) {
+    .room[data-chat-motion] .message-motion-content,
+    .room[data-chat-motion] .message-motion-previous { padding: 10px 12px; }
+    .room[data-chat-motion] .cassette-rail { width: 4px; }
+    .room[data-chat-motion] .cassette-lock { width: 20px; inset-inline-end: 8px; }
+    .room[data-chat-motion] .generation-orbit { border-width: 4px; }
+  }
+}
+
+@keyframes chat-fly-in {
+  from { opacity: .36; transform: perspective(1050px) translate3d(-6%, 52px, -216px) rotateX(18deg) rotateY(-7deg); }
+  42% { opacity: .86; transform: perspective(1050px) translate3d(1%, 4px, -34px) rotateX(-3deg) rotateY(3deg); }
+  74% { opacity: 1; transform: perspective(1050px) translateZ(9px) rotateX(-1deg); }
+  to { transform: none; }
+}
+@keyframes chat-dock-in {
+  from { opacity: .3; transform: perspective(700px) translateY(-30px) rotateX(27deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chat-composer-in {
+  from { opacity: .3; transform: perspective(700px) translateY(36px) rotateX(-30deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chat-panel-in {
+  from { opacity: .2; transform: perspective(860px) translate3d(0, 27px, -132px) rotateX(-45deg) rotateY(15deg); }
+  66% { opacity: 1; transform: perspective(860px) translateZ(12px) rotateX(6deg) rotateY(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chat-controls-in {
+  from { opacity: .2; transform: perspective(530px) rotateX(-56deg) translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chat-launch {
+  from { opacity: .12; transform: perspective(670px) translate3d(20%, 75px, -90px) rotateX(-38deg) rotateY(-34deg) scale(.73); }
+  65% { opacity: 1; transform: perspective(670px) translateY(-5px) translateZ(16px) rotateY(5deg); }
+  to { transform: none; }
+}
+@keyframes chat-reply-arrive {
+  from { opacity: .22; transform: translate3d(-20%, 31px, -141px) rotateY(69deg) rotateX(18deg) scale(.83); }
+  48% { opacity: .95; transform: translate3d(2%, -4px, 12px) rotateY(-12deg) rotateX(-4deg); }
+  69% { transform: translate3d(-1%, 3px, -9px) rotateY(3deg); }
+  to { transform: none; }
+}
+@keyframes chat-apply {
+  from { transform: translate3d(10%, 0, 64px) rotateY(-25deg) scale(.93); }
+  43% { transform: translate3d(-1%, 0, 29px) rotateY(5deg); }
+  68% { transform: translate3d(0, 3px, -12px) rotateX(-5deg); }
+  to { transform: none; }
+}
+@keyframes chat-unfold {
+  from { opacity: .62; transform: perspective(760px) rotateX(-57deg) translateZ(-54px) scaleY(.72); }
+  58% { opacity: 1; transform: perspective(760px) rotateX(8deg) translateZ(14px); }
+  78% { transform: perspective(760px) rotateX(-2deg) scaleY(.98); }
+  to { transform: none; }
+}
+@keyframes chat-shockwave {
+  from { opacity: .65; background-position: 100% 50%; transform: scale(.93); }
+  to { opacity: 0; background-position: 0 50%; transform: scale(1.04); }
+}
+@keyframes chat-stream-sweep {
+  from { opacity: .15; background-position: 0 0; }
+  42% { opacity: .52; }
+  to { opacity: 0; background-position: 0 100%; }
+}
+@keyframes chat-cube-in {
+  from { opacity: .18; transform: translate3d(calc(44% * var(--turn)), 4px, -102px) rotateY(calc(83deg * var(--turn))); }
+  60% { opacity: 1; transform: translate3d(calc(-3% * var(--turn)), -2px, 21px) rotateY(calc(-11deg * var(--turn))); }
+  82% { transform: translate3d(calc(1% * var(--turn)), 2px, -6px) rotateY(calc(3deg * var(--turn))); }
+  to { transform: none; }
+}
+@keyframes chat-cube-out {
+  from { opacity: .95; }
+  28% { opacity: .95; transform: translate3d(calc(-8% * var(--turn)), 1px, 40px) rotateY(calc(-15deg * var(--turn))); }
+  to { visibility: hidden; opacity: 0; transform: translate3d(calc(-45% * var(--turn)), 3px, -112px) rotateY(calc(-88deg * var(--turn))); }
+}
+@keyframes chat-fracture {
+  from { opacity: .46; transform: translateZ(-32px) rotateY(-22deg) rotateZ(-4deg); }
+  38% { opacity: 1; transform: translateZ(18px) rotateY(10deg) rotateZ(2deg); }
+  62% { transform: rotateY(-6deg) rotateZ(-1deg); }
+  to { transform: none; }
+}
+@keyframes chat-crack {
+  from { opacity: .8; transform: scaleX(.24) translateZ(4px); }
+  46% { opacity: .55; transform: scaleX(1.08); }
+  to { opacity: 0; transform: scaleX(1.09); }
+}
+@keyframes chat-orb-gather {
+  from { opacity: 0; transform: perspective(630px) rotateX(55deg) rotateY(-56deg) scale(.3); }
+  66% { opacity: 1; transform: perspective(630px) rotateY(10deg) scale(1.06); }
+  to { transform: none; }
+}
+@keyframes chat-orb-retry {
+  from { opacity: .65; transform: perspective(510px) rotateY(-70deg) scaleX(1.5) scaleY(.24); }
+  50% { transform: perspective(510px) rotateY(16deg) scale(.72); }
+  to { transform: none; }
+}
+@keyframes chat-core-breathe {
+  from { transform: translateZ(-6px) scale(.88); }
+  to { transform: translateZ(16px) scale(1.06); }
+}
+@keyframes chat-orbit {
+  from { transform: rotateX(var(--orbit-x)) rotateY(var(--orbit-y)) rotateZ(0deg); }
+  to { transform: rotateX(var(--orbit-x)) rotateY(var(--orbit-y)) rotateZ(360deg); }
+}
+@keyframes chat-composer-pulse {
+  from { transform: perspective(720px) rotateX(-9deg) scaleX(.97); box-shadow: 0 1px 0 var(--cassette-dark); }
+  32% { transform: perspective(720px) rotateX(6deg) translateY(-2px); box-shadow: 0 3px 0 var(--cassette-dark), 0 0 20px var(--motion-light); }
+  62% { transform: perspective(720px) rotateX(-2deg); }
+  to { transform: none; }
+}
+@keyframes chat-avatar-dock {
+  from { opacity: .44; transform: perspective(270px) translate3d(-20px, 6px, -63px) rotateY(-78deg); }
+  70% { opacity: 1; transform: perspective(270px) rotateY(13deg) translateZ(8px); }
+  to { transform: none; }
+}
+@keyframes chat-tool-rack {
+  from { opacity: .25; transform: perspective(800px) rotateX(-52deg) translateY(-16px) scaleY(.6); }
+  70% { opacity: 1; transform: perspective(800px) rotateX(7deg) translateY(3px); }
+  to { transform: none; }
+}
+@keyframes chat-cassette-dock {
+  from { opacity: .38; transform: perspective(930px) translate3d(-15px, 22px, -140px) rotateX(14deg) rotateY(-24deg); }
+  65% { opacity: 1; transform: perspective(930px) translate3d(4px, -3px, 14px) rotateY(5deg); }
+  to { transform: none; }
+}
+@keyframes chat-neighbor-recoil {
+  0%, 100% { transform: none; }
+  36% { transform: perspective(730px) translate3d(4px, -4px, -22px) rotateX(11deg) rotateY(-3deg); }
+  63% { transform: perspective(730px) translate3d(-1px, 1px, 8px) rotateX(-4deg); }
+}
+@keyframes chat-avatar-recoil {
+  0%, 100% { transform: none; }
+  36% { transform: perspective(250px) rotateY(24deg) rotateZ(-8deg) translateZ(8px); }
+  68% { transform: perspective(250px) rotateY(-6deg) translateZ(-3px); }
+}
+@keyframes chat-rail-disengage {
+  from { transform: none; }
+  56% { transform: translate3d(calc(15px * var(--rail-side)), -4px, 28px) rotateY(calc(45deg * var(--rail-side))); }
+  to { transform: translate3d(calc(9px * var(--rail-side)), 3px, 17px) rotateY(calc(17deg * var(--rail-side))); }
+}
+@keyframes chat-lock-off {
+  from { transform: none; }
+  40% { transform: translate3d(7px, calc(4px * var(--lock-side)), 22px) rotateX(calc(38deg * var(--lock-side))); }
+  to { transform: translate3d(3px, calc(9px * var(--lock-side)), 13px) rotateX(calc(19deg * var(--lock-side))); }
+}
+@keyframes chat-lock-on {
+  0%, 27% { transform: translate3d(5px, calc(9px * var(--lock-side)), 17px) rotateX(calc(28deg * var(--lock-side))); }
+  69% { transform: translate3d(-3px, calc(-2px * var(--lock-side)), 0); background-color: var(--accent); }
+  to { transform: none; }
+}
+@keyframes chat-float-glass {
+  from { transform: none; }
+  61% { transform: translate3d(11px, -13px, 46px) rotateX(-24deg); }
+  to { transform: translate3d(5px, -8px, 27px) rotateX(-11deg); }
+}
+@keyframes chat-hinge-shutter {
+  from { opacity: .72; transform: translateZ(14px) rotateX(-71deg) scaleY(.65); }
+  62% { opacity: .32; transform: translateZ(4px) rotateX(8deg) scaleY(.96); }
+  to { opacity: 0; transform: none; }
+}
+@keyframes chat-print-feed {
+  from { opacity: .74; transform: translate3d(-6px, 5px, -19px) rotateY(48deg) scaleX(.2); }
+  57% { opacity: .58; transform: translate3d(24px, 9px, 23px) rotateY(6deg) scaleX(.87); }
+  to { opacity: 0; transform: translate3d(34px, 14px, 35px) scaleX(1.05); }
+}
+@keyframes chat-print-text {
+  from { opacity: .56; clip-path: inset(0 63% 0 0); }
+  63% { opacity: 1; clip-path: inset(0 7% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes chat-carousel-rack {
+  0% { opacity: .56; transform: translate3d(calc(20% * var(--turn)), 2px, -50px) rotateY(calc(57deg * var(--turn))) scaleX(.42); }
+  100% { opacity: 0; transform: translateZ(-4px) scaleX(.98); }
+}
+@keyframes chat-fragments-scatter {
+  from { opacity: 0; transform: scale(.71); }
+  31% { opacity: .83; transform: translate3d(4px, -3px, 31px) rotateZ(-5deg) scale(1.07); }
+  71% { opacity: .61; transform: translate3d(-3px, 4px, 42px) rotateZ(4deg) scale(1.15); }
+  to { opacity: 0; transform: translate3d(-4px, 8px, 47px) rotateZ(8deg) scale(1.19); }
+}
+@keyframes chat-fragments-return {
+  from { opacity: .72; transform: translate3d(9px, 10px, 45px) scale(1.22); }
+  72% { opacity: .64; transform: translate3d(-7px, 6px, 8px) rotateZ(13deg) scale(.46); }
+  to { opacity: 0; transform: scale(.11); }
+}
+@keyframes chat-chamber-unlock {
+  from { transform: translateZ(42px) scaleY(.53) rotateX(-14deg); }
+  31% { transform: translateZ(27px) scaleY(.54); }
+  67% { transform: translateZ(19px) scaleY(.16) rotateX(7deg); }
+  to { transform: translateZ(20px) scaleY(.18); }
+}
+@keyframes chat-chamber-close {
+  0% { opacity: .8; transform: perspective(570px) translateZ(8px) rotateY(-5deg); }
+  46% { opacity: .48; transform: perspective(570px) translate3d(-6px, 4px, -38px) rotateY(21deg) scale(.8); }
+  100% { opacity: 0; transform: perspective(570px) translate3d(-17px, 12px, -102px) rotateY(59deg) scale(.34); }
+}
+@keyframes chat-orbit-collapse {
+  from { transform: rotateX(var(--orbit-x)) rotateY(var(--orbit-y)) scale(1); }
+  to { transform: rotateX(10deg) rotateY(0deg) rotateZ(180deg) scale(.55); }
+}

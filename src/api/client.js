@@ -198,7 +198,7 @@ async function readEvents(response, onDelta) {
       const data = envelope?.data
       if (errorDescription(envelope?.code) || Object.keys(envelope?.error ?? {}).length) throw new ApiError(502, envelope)
       if (typeof data?.delta === 'string') onDelta(data.delta)
-      if (data?.assistant_message) result = data
+      if (data?.assistant_message) result = envelope
     }
   }
 
@@ -231,5 +231,5 @@ export async function generate(path, data, { key, signal, onDelta }) {
   if (response.ok && response.headers.get('content-type')?.includes('text/event-stream')) {
     return readEvents(response, onDelta)
   }
-  return (await envelopeOf(response)).data
+  return envelopeOf(response)
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, Palette, Send } from 'lucide-react'
-import { ErrorNotice } from '../../components/Controls'
+import { ErrorNotice, PreferenceSwitch } from '../../components/Controls'
 import { SettingsHeader } from './SettingsUI'
 import { themes } from './appearance'
 
@@ -18,7 +18,7 @@ function ThemePreview({ theme }) {
   </span>
 }
 
-export default function AppearancePage({ theme, onThemeChange, messageLayout, onMessageLayoutChange }) {
+export default function AppearancePage({ theme, onThemeChange, messageLayout, onMessageLayoutChange, chatMotion, onChatMotionChange }) {
   const [error, setError] = useState(null)
 
   function select(update, id, errorMessage) {
@@ -55,6 +55,13 @@ export default function AppearancePage({ theme, onThemeChange, messageLayout, on
         </span>
       </label>)}
     </fieldset>
+    <div className="list-panel chat-motion-preference">
+      <div className="list-row">
+        <PreferenceSwitch label="Chat animMAXXING" checked={chatMotion}
+          hint="Добавляет 3D-анимации в диалогах. Системное уменьшение движения имеет приоритет."
+          onChange={(enabled) => select(onChatMotionChange, enabled, 'Не удалось сохранить настройку анимаций в браузере.')} />
+      </div>
+    </div>
     <ErrorNotice error={error} />
   </>
 }

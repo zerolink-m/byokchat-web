@@ -42,6 +42,11 @@
 .prompt-settings[open] summary svg:last-child { transform: rotate(90deg); }
 .prompt-settings-content { padding: 12px; border-top: 1px solid var(--line); }
 .prompt-settings-content > :last-child { margin-bottom: 0; }
+.prompt-settings + .prompt-settings { margin-top: 12px; }
+.prompt-template-panel { display: grid; gap: 12px; }
+.prompt-template-panel > .button { justify-self: start; }
+.chat-prompt-settings .chat-prompt-option { display: grid; gap: 8px; border-block-end: 1px solid var(--line); padding-bottom: 8px; }
+.chat-prompt-option :is(.preference-copy, .field) { overflow-wrap: anywhere; }
 .prompt-rule-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-bottom: 8px; }
 .prompt-rule-row { display: grid; }
 .prompt-rule-control { display: flex; gap: 8px; min-width: 0; }
@@ -64,6 +69,7 @@
 .theme-card-label svg { color: var(--accent); }
 .theme-grid.message-layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .message-layout-grid .theme-card { min-height: 44px; }
+.chat-motion-preference { width: min(100%, 840px); }
 .theme-preview {
   display: grid;
   grid-template-columns: 28% minmax(0, 1fr);

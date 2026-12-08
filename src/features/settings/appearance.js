@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 const storageKey = 'byokchat.appearance.v1'
 const messageLayoutKey = 'byokchat.message-layout.v1'
+const chatMotionKey = 'byokchat.chat-animmaxxing.v1'
 const defaultTheme = 'mint'
 
 export const themes = [
@@ -54,32 +55,39 @@ export function useTheme(initialTheme) {
   return [theme, select]
 }
 
-function readMessageLayout() {
-  try {
-    if (localStorage.getItem(messageLayoutKey) === 'compact') return 'compact'
-  } catch {
-    // Local preferences can be unavailable in restricted browser contexts.
+function useLocalAppearance(key, defaultValue, enabledValue) {
+  function read() {
+    try {
+      if (localStorage.getItem(key) === String(enabledValue)) return enabledValue
+    } catch {
+      // Local preferences can be unavailable in restricted browser contexts.
+    }
+    return defaultValue
   }
-  return 'standard'
-}
-
-export function useMessageLayout() {
-  const [layout, setLayout] = useState(readMessageLayout)
+  const [value, setValue] = useState(read)
 
   useEffect(() => {
     function sync(event) {
-      if (event.storageArea === localStorage && (event.key === messageLayoutKey || event.key === null)) {
-        setLayout(readMessageLayout())
+      if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
+        setValue(read())
       }
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [])
+  }, [key, defaultValue, enabledValue])
 
-  function select(layout) {
-    setLayout(layout)
-    localStorage.setItem(messageLayoutKey, layout)
+  function select(next) {
+    setValue(next)
+    localStorage.setItem(key, String(next))
   }
 
-  return [layout, select]
+  return [value, select]
+}
+
+export function useMessageLayout() {
+  return useLocalAppearance(messageLayoutKey, 'standard', 'compact')
+}
+
+export function useChatMotion() {
+  return useLocalAppearance(chatMotionKey, false, true)
 }

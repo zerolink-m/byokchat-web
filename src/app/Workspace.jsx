@@ -1,22 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, Menu, MessageSquare, Settings2 } from 'lucide-react'
 import { sameId, wireId } from '../api/client'
 import { messageText } from '../api/errors'
-import { bots as botsApi, conversations, messageApi, providers as providersApi } from '../api/resources'
+import { bots as botsApi, conversations, messageApi, promptTemplates, providers as providersApi } from '../api/resources'
 import { ErrorNotice, IconButton, Loading } from '../components/Controls'
 import ChatHome from '../features/chat/ChatHome'
 import { chatBot } from '../features/chat/ChatList'
-import ChatRoom from '../features/chat/ChatRoom'
 import NewChatDialog from '../features/chat/NewChatDialog'
 import AccountPage from '../features/settings/AccountPage'
 import AppearancePage from '../features/settings/AppearancePage'
-import { useMessageLayout } from '../features/settings/appearance'
+import { useChatMotion, useMessageLayout } from '../features/settings/appearance'
 import BotsPage from '../features/settings/BotsPage'
 import ProvidersPage from '../features/settings/ProvidersPage'
 import { defaultModelFor, useModelPreference } from '../features/settings/modelPreferences'
 import UsersPage from '../features/settings/UsersPage'
 import Sidebar from './Sidebar'
 import { navigate, useRoute } from './route'
+
+const ChatRoom = lazy(() => import('../features/chat/ChatRoom'))
 
 function upsert(items, item) {
   const index = items.findIndex((entry) => sameId(entry.id, item.id))
@@ -35,6 +36,7 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
   const route = useRoute()
   const settingsOpen = route.page === 'settings'
   const [messageLayout, selectMessageLayout] = useMessageLayout()
+  const [chatMotion, selectChatMotion] = useChatMotion()
   const [bots, setBots] = useState([])
   const [providers, setProviders] = useState([])
   const [modelPreference, saveModelPreference] = useModelPreference(user.id)
@@ -46,6 +48,17 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
   const [errors, setErrors] = useState([])
   const [mobileOpen, setMobileOpen] = useState(false)
   const [newChat, setNewChat] = useState(null)
+  const [templates, setTemplates] = useState(null)
+  const [templatesError, setTemplatesError] = useState(null)
+
+  const loadTemplates = useCallback(async () => {
+    setTemplatesError(null)
+    try { setTemplates(await promptTemplates.list()) } catch (failure) { setTemplatesError(failure) }
+  }, [])
+
+  useEffect(() => { loadTemplates() }, [loadTemplates])
+
+  const promptCatalog = { items: templates, error: templatesError, reload: loadTemplates }
 
   const loadPreview = useCallback((id) => {
     const key = String(id)
@@ -146,15 +159,18 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
     <Sidebar user={user} route={route} chats={chats} bots={bots} newChat={chooseChat}
       previews={previews} loadPreview={loadPreview} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)} />
     <main className="workspace-main" inert={mobileOpen || undefined}>
-      {route.page === 'chat' && route.chatId ? <ChatRoom key={route.chatId} id={route.chatId} compact={messageLayout === 'compact'}
-        chat={chat} bot={bot} providers={providers} defaultModel={defaultModel} openProviders={() => navigate('providers')}
-        canEditNsfw={sameId(chat?.user_id, user.id) ? user.nsfw_mode === true : user.role === 'admin'}
-        updateChatMode={(mode) => updateChatMode(route.chatId, mode)}
-        backButton={<IconButton icon={ChevronLeft} label="К списку чатов" className="mobile-only" onClick={() => navigate('chat')} />}
-        onChatUpdated={refreshChat} onLatestMessage={savePreview} onRemoved={(id) => {
-          removeChat(id)
-          navigate('chat')
-        }} /> : <>
+      {route.page === 'chat' && route.chatId ? <Suspense fallback={<div className="workspace-scroll"><Loading>Открываем чат…</Loading></div>}>
+        <ChatRoom key={route.chatId} id={route.chatId} compact={messageLayout === 'compact'} animateChat={chatMotion}
+          userId={user.id} promptCatalog={promptCatalog}
+          chat={chat} bot={bot} providers={providers} defaultModel={defaultModel} openProviders={() => navigate('providers')}
+          canEditNsfw={sameId(chat?.user_id, user.id) ? user.nsfw_mode === true : user.role === 'admin'}
+          updateChatMode={(mode) => updateChatMode(route.chatId, mode)}
+          backButton={<IconButton icon={ChevronLeft} label="К списку чатов" className="mobile-only" onClick={() => navigate('chat')} />}
+          onChatUpdated={refreshChat} onLatestMessage={savePreview} onRemoved={(id) => {
+            removeChat(id)
+            navigate('chat')
+          }} />
+      </Suspense> : <>
         <header className="topbar">
           <div className="topbar-start">{menuButton}
             {settingsOpen ? <Settings2 size={17} className="topbar-symbol" /> : <MessageSquare size={17} className="topbar-symbol" />}
@@ -167,7 +183,8 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
           </div>}
           {!settingsOpen && loading && <Loading>Синхронизируем рабочее пространство…</Loading>}
           {settingsOpen && <AppearancePage theme={theme} onThemeChange={onThemeChange}
-            messageLayout={messageLayout} onMessageLayoutChange={selectMessageLayout} />}
+            messageLayout={messageLayout} onMessageLayoutChange={selectMessageLayout}
+            chatMotion={chatMotion} onChatMotionChange={selectChatMotion} />}
           {!loading && route.page === 'chat' &&
             <ChatHome bots={bots} providers={providers} chats={chats} previews={previews} loadPreview={loadPreview}
               newChat={() => chooseChat()} open={navigate} deleteChat={deleteChat} />}
@@ -178,7 +195,9 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
               onSaved={savedProvider} onRemoved={(id) => {
                 setProviders((all) => all.filter((item) => !sameId(item.id, id)))
               }} />}
-          {route.page === 'account' && <AccountPage user={user} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />}
+          {route.page === 'account' && <AccountPage user={user} onSignOut={onSignOut} onUserUpdated={onUserUpdated}
+            promptCatalog={{ ...promptCatalog, saved: (item) => setTemplates((all) => upsert(all, item)),
+              removed: (id) => setTemplates((all) => all.filter((item) => !sameId(item.id, id))) }} />}
           {route.page === 'users' && user.role === 'admin' && <UsersPage user={user} onSignOut={onSignOut} />}
           {route.page === 'users' && user.role !== 'admin' && <ErrorNotice error="Для этого раздела нужны права администратора." />}
         </div>

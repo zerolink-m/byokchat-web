@@ -58,6 +58,7 @@ export const conversations = resource('/conversations', 'conversation', 'convers
 })
 export const sessions = resource('/sessions', 'session', 'sessions', { sort_by: 'id', order: 'desc' })
 export const users = resource('/users', 'user', 'users')
+export const promptTemplates = resource('/prompt-templates', 'prompt_template', 'prompt_templates', { sort_by: 'id', order: 'asc' })
 export const auth = {
   login: (data) => request('/auth/login', { method: 'POST', public: true, data }),
   register: (data) => request('/auth/register', { method: 'POST', public: true, data }),

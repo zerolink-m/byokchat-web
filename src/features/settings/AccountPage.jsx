@@ -4,6 +4,7 @@ import { currentSessionId, sameId } from '../../api/client'
 import { auth, sessions } from '../../api/resources'
 import { ErrorNotice, Field, IconButton, Loading, PreferenceSwitch } from '../../components/Controls'
 import { ActionDialog, EmptySettings, SettingsHeader } from './SettingsUI'
+import PromptTemplatesPanel from './PromptTemplatesPanel'
 
 const date = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' })
 const promptRules = [
@@ -20,7 +21,7 @@ const promptRules = [
   ['character_knowledge', 'Учитывать только то, что персонаж может знать'],
 ]
 
-export default function AccountPage({ user, onSignOut, onUserUpdated }) {
+export default function AccountPage({ user, onSignOut, onUserUpdated, promptCatalog }) {
   const [items, setItems] = useState(null)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
@@ -114,6 +115,7 @@ export default function AccountPage({ user, onSignOut, onUserUpdated }) {
         </>}
       </div>
     </details>}
+    <PromptTemplatesPanel catalog={promptCatalog} />
     <h2 className="group-title"><Shield size={19} />Активные сеансы</h2>
     <ErrorNotice error={error} />
     {error && <button type="button" className="button secondary" onClick={load}>Повторить</button>}

@@ -8,6 +8,7 @@
 .message-main { min-width: 0; padding: 7px 0 0; }
 .message-status { color: var(--danger); margin-bottom: 4px; font-size: .75rem; font-weight: 500; }
 .message.failed-message .message-avatar { background: var(--danger-bg); color: var(--danger); }
+.message .generation-error-retry { margin-top: 4px; padding-inline: 8px; color: var(--accent); }
 .message-with-menu { -webkit-touch-callout: none; }
 .message-with-menu a { -webkit-touch-callout: default; }
 .message-selecting { grid-template-columns: 22px var(--avatar-size) minmax(0, 1fr); min-height: 44px; padding: 5px 6px; border: 1px solid transparent; border-radius: 10px; }
