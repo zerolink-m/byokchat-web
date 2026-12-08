@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 const storageKey = 'byokchat.appearance.v1'
+const messageLayoutKey = 'byokchat.message-layout.v1'
 const defaultTheme = 'mint'
 
 export const themes = [
@@ -51,4 +52,34 @@ export function useTheme(initialTheme) {
   }, [])
 
   return [theme, select]
+}
+
+function readMessageLayout() {
+  try {
+    if (localStorage.getItem(messageLayoutKey) === 'compact') return 'compact'
+  } catch {
+    // Local preferences can be unavailable in restricted browser contexts.
+  }
+  return 'standard'
+}
+
+export function useMessageLayout() {
+  const [layout, setLayout] = useState(readMessageLayout)
+
+  useEffect(() => {
+    function sync(event) {
+      if (event.storageArea === localStorage && (event.key === messageLayoutKey || event.key === null)) {
+        setLayout(readMessageLayout())
+      }
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+
+  function select(layout) {
+    setLayout(layout)
+    localStorage.setItem(messageLayoutKey, layout)
+  }
+
+  return [layout, select]
 }

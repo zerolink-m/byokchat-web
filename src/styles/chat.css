@@ -2,15 +2,15 @@
 .thread { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .thread-inner { width: min(100%, 880px); margin-inline: auto; padding: 22px clamp(15px, 4vw, 40px) 30px; display: grid; gap: 14px; }
 .empty-thread { color: var(--muted); margin-top: 12px; text-align: center; }
-.message { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 13px; align-items: start; }
-.message-avatar { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 11px; background: var(--accent-bg); color: var(--accent); }
+.message { --avatar-size: 36px; display: grid; grid-template-columns: var(--avatar-size) minmax(0, 1fr); gap: 13px; align-items: start; }
+.message-avatar { display: grid; place-items: center; width: var(--avatar-size); height: var(--avatar-size); border: 1px solid var(--line); border-radius: 11px; background: var(--accent-bg); color: var(--accent); }
 .user-message .message-avatar { background: var(--raised); color: var(--muted); }
 .message-main { min-width: 0; padding: 7px 0 0; }
 .message-status { color: var(--danger); margin-bottom: 4px; font-size: .75rem; font-weight: 500; }
 .message.failed-message .message-avatar { background: var(--danger-bg); color: var(--danger); }
 .message-with-menu { -webkit-touch-callout: none; }
 .message-with-menu a { -webkit-touch-callout: default; }
-.message-selecting { grid-template-columns: 22px 36px minmax(0, 1fr); min-height: 44px; padding: 5px 6px; border: 1px solid transparent; border-radius: 10px; }
+.message-selecting { grid-template-columns: 22px var(--avatar-size) minmax(0, 1fr); min-height: 44px; padding: 5px 6px; border: 1px solid transparent; border-radius: 10px; }
 .message-selecting:has(.message-select) { cursor: pointer; }
 .message-selected { border-color: var(--control-line); background: var(--accent-bg); }
 .message-select { margin: 8px 0 0; }
@@ -36,13 +36,20 @@
 .message-actions { display: flex; flex-wrap: wrap; margin-inline-start: -6px; margin-top: 3px; }
 .message-actions .icon-button { color: var(--soft); }
 .message-actions svg { width: 16px; height: 16px; }
+.message-actions .continue-reply { gap: 5px; padding-inline: 8px; color: var(--accent); }
 .reply-variant-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 -4px; }
+.reply-variant-controls[hidden] { display: none; }
 .reply-variant-controls :is(.icon-button, .variant-apply) { min-height: 30px; border-radius: 6px; }
 .reply-variant-controls .icon-button { min-width: 30px; color: var(--soft); }
 .reply-variant-controls .icon-button svg { width: 15px; height: 15px; }
 .reply-variant-controls .variant-apply { padding: 3px 7px; font-size: .8rem; color: var(--accent); }
 .reply-variant-controls .variant-apply:disabled { color: var(--muted); }
 .variant-position { color: var(--soft); font-size: .75rem; padding-inline: 5px; }
+.message-avatar-column, .message-avatar-column .message-actions { display: grid; gap: 8px; margin: 0; }
+.message-avatar-column button.icon-button { width: var(--avatar-size); height: var(--avatar-size); min-width: 0; min-height: 0; padding: 0; }
+.message-avatar-column .variant-toggle[aria-expanded="true"] { color: var(--accent); background: var(--accent-bg); }
+.variant-preview-status { margin-top: 6px; }
+.variant-preview-status .variant-position { padding-inline: 0; }
 
 @media (pointer: coarse) {
   .message-with-menu .message-main { -webkit-user-select: none; user-select: none; }
@@ -72,9 +79,7 @@
 .version b { display: block; margin-bottom: 8px; color: var(--muted); font-size: .82rem; }
 
 @media (max-width: 690px) {
-  .message { grid-template-columns: 31px minmax(0, 1fr); gap: 9px; }
-  .message-selecting { grid-template-columns: 22px 31px minmax(0, 1fr); }
-  .message-avatar { width: 31px; height: 31px; }
+  .message { --avatar-size: 31px; gap: 9px; }
 }
 @media (max-height: 500px) {
   .composer-area { padding-block: 7px; }

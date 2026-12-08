@@ -83,5 +83,10 @@ export const messageApi = (id) => {
     regenerate: (messageId, { provider_id, ...options }, stream) => generate(
       `${path}/${messageId}/regenerate`, { ...options, provider_id: wireId(provider_id) }, stream,
     ),
+    continueReply: async (messageId, { provider_id, ...options }, { key, signal }) => (
+      await request(`${path}/${messageId}/continue`, {
+        method: 'POST', data: { ...options, provider_id: wireId(provider_id) }, key, signal,
+      })
+    ).message,
   }
 }

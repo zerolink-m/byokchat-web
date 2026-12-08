@@ -4,6 +4,8 @@ import { ErrorNotice } from '../../components/Controls'
 import { SettingsHeader } from './SettingsUI'
 import { themes } from './appearance'
 
+const messageLayouts = [['standard', 'Стандартный'], ['compact', 'Компактный']]
+
 function ThemePreview({ theme }) {
   return <span className="theme-preview" data-theme-preview={theme} aria-hidden="true">
     <span className="theme-preview-sidebar">
@@ -16,15 +18,15 @@ function ThemePreview({ theme }) {
   </span>
 }
 
-export default function AppearancePage({ theme, onThemeChange }) {
+export default function AppearancePage({ theme, onThemeChange, messageLayout, onMessageLayoutChange }) {
   const [error, setError] = useState(null)
 
-  function select(id) {
+  function select(update, id, errorMessage) {
     setError(null)
     try {
-      onThemeChange(id)
+      update(id)
     } catch {
-      setError('Не удалось сохранить тему в браузере.')
+      setError(errorMessage)
     }
   }
 
@@ -33,11 +35,23 @@ export default function AppearancePage({ theme, onThemeChange }) {
     <fieldset className="theme-grid">
       <legend>Тема</legend>
       {themes.map(({ id, name }) => <label className="theme-card" key={id}>
-        <input type="radio" name="site-theme" checked={theme === id} onChange={() => select(id)} />
+        <input type="radio" name="site-theme" checked={theme === id}
+          onChange={() => select(onThemeChange, id, 'Не удалось сохранить тему в браузере.')} />
         <ThemePreview theme={id} />
         <span className="theme-card-label">
           <strong>{name}</strong>
           {theme === id && <Check size={18} aria-hidden="true" />}
+        </span>
+      </label>)}
+    </fieldset>
+    <fieldset className="theme-grid message-layout-grid">
+      <legend>Действия с ответом</legend>
+      {messageLayouts.map(([id, name]) => <label className="theme-card" key={id}>
+        <input type="radio" name="message-layout" checked={messageLayout === id}
+          onChange={() => select(onMessageLayoutChange, id, 'Не удалось сохранить режим в браузере.')} />
+        <span className="theme-card-label">
+          <strong>{name}</strong>
+          {messageLayout === id && <Check size={18} aria-hidden="true" />}
         </span>
       </label>)}
     </fieldset>

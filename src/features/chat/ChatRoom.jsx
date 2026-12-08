@@ -37,7 +37,7 @@ function requestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export default function ChatRoom({ id, chat, bot, providers, defaultModel, openProviders, onChatUpdated, onLatestMessage, onRemoved, backButton, canEditNsfw, updateChatMode }) {
+export default function ChatRoom({ id, chat, bot, providers, defaultModel, openProviders, onChatUpdated, onLatestMessage, onRemoved, backButton, canEditNsfw, updateChatMode, compact }) {
   const api = useMemo(() => messageApi(id), [id])
   const botName = bot?.name || `Чат #${id}`
   const [messages, setMessages] = useState(null)
@@ -164,6 +164,18 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       followRef.current = true
       if (next.content) setDraft((text) => text.trim() === next.content ? '' : text)
 
+      if (next.continuation) {
+        const reply = await api.continueReply(next.target, next.options, stream)
+        if (!sameId(reply?.id, next.target) || typeof reply.content !== 'string') {
+          throw new Error('API не вернул дополненный ответ.')
+        }
+        loadSequence.current++
+        setMessages((items) => items.map((item) => sameId(item.id, reply.id) ? reply : item))
+        onLatestMessage(id, reply)
+        onChatUpdated(id)
+        return
+      }
+
       const result = next.target
         ? await api.regenerate(next.target, next.options, stream)
         : await api.send(next.content, next.options, stream)
@@ -172,6 +184,14 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
       await load()
       onChatUpdated(id)
     } catch (failure) {
+      if (next.continuation) {
+        if (failure.name === 'AbortError') setNotice('Ожидание остановлено. Повторите запрос, чтобы получить результат продолжения.')
+        else setError(failure.code === '395'
+          ? 'Исходный ответ и обязательные инструкции не помещаются в контекст модели.'
+          : failure)
+        if (canReplayGeneration(failure)) setRetry(next)
+        return
+      }
       const savedResponse = failure.data?.assistant_message
       if (next.variant) {
         if (failure.name === 'AbortError') setNotice('Ожидание применения остановлено. Проверьте основной вариант в чате.')
@@ -208,6 +228,14 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
     const generation = generationOptions()
     if (generation && sameId(message.id, latestMessage?.id)) {
       run({ target: message.id, targetGroup: message.variant_group_id, variant: activePreview, options: generation, key: requestKey() })
+    }
+  }
+
+  function continueReply(message) {
+    const generation = generationOptions()
+    if (generation && !activePreview && sameId(message.id, latestMessage?.id)) {
+      run(retry?.continuation && sameId(retry.target, message.id)
+        ? retry : { continuation: true, target: message.id, options: generation, key: requestKey() })
     }
   }
 
@@ -315,8 +343,11 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         {selectionRows.map((message) => {
           const isLatest = !deletion && sameId(latestMessage?.id, message.id) && message.role === 'assistant' && message.kind !== 'greeting'
           const props = {
-            message, bot, busy: Boolean(pending),
+            message, bot, busy: Boolean(pending), compact: compact && isLatest,
             canEdit: isLatest && message.kind === 'text',
+            canContinue: isLatest && message.kind === 'text' && message.is_current === true,
+            continuationDisabled: !chosen,
+            onContinue: continueReply,
             canRegenerate: Boolean(isLatest && chosen && messages.some((item) => sameId(item.id, message.reply_to_id))),
             edit: (item) => setAction({ type: 'edit', item }),
             openMenu: !deletion && !pending ? openMessageMenu : null,
@@ -334,14 +365,16 @@ export default function ChatRoom({ id, chat, bot, providers, defaultModel, openP
         })}
         {pending?.content && !pending.applying && <Message message={{ role: 'user', content: pending.content, pending: true }} />}
         {pending && (delta ? <Message message={{ role: 'assistant', content: delta, pending: true }} bot={bot} /> :
-          <Loading>{pending.applying ? 'Применяем вариант…' : 'Готовим ответ…'}</Loading>)}
+          <Loading>{pending.applying ? 'Применяем вариант…' : pending.continuation ? 'Продолжаем ответ…' : 'Готовим ответ…'}</Loading>)}
       </div>
     </div>
     <div className="composer-area">
       <div className="composer-container">
         <ErrorNotice error={error} />
         {notice && <p className="notice" role="status">{notice}</p>}
-        {retry && !pending && !deletion && <button type="button" className="button secondary retry-button" onClick={() => run(retry)}>Повторить запрос</button>}
+        {retry && !pending && !deletion && (!retry.continuation || (!activePreview && sameId(retry.target, latestMessage?.id))) &&
+          <button type="button" className="button secondary retry-button" {...(retry.continuation ? composerFocusHandlers : {})}
+            onClick={() => run(retry)}>Повторить запрос</button>}
         {deletion ? <MessageDeletion mode={deletion.mode} endpoints={deletion.endpoints} count={selectedIds.length}
           onModeChange={changeDeletionMode} onCancel={() => setDeletion(null)} onDelete={() => setAction({ type: 'confirm-deletion' })} /> :
           <Composer textarea={composerInput} composerFocusHandlers={composerFocusHandlers}

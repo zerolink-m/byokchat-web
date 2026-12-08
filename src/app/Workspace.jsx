@@ -10,6 +10,7 @@ import ChatRoom from '../features/chat/ChatRoom'
 import NewChatDialog from '../features/chat/NewChatDialog'
 import AccountPage from '../features/settings/AccountPage'
 import AppearancePage from '../features/settings/AppearancePage'
+import { useMessageLayout } from '../features/settings/appearance'
 import BotsPage from '../features/settings/BotsPage'
 import ProvidersPage from '../features/settings/ProvidersPage'
 import { defaultModelFor, useModelPreference } from '../features/settings/modelPreferences'
@@ -33,6 +34,7 @@ function messagePreview(message) {
 export default function Workspace({ user, theme, onThemeChange, onSignOut, onUserUpdated }) {
   const route = useRoute()
   const settingsOpen = route.page === 'settings'
+  const [messageLayout, selectMessageLayout] = useMessageLayout()
   const [bots, setBots] = useState([])
   const [providers, setProviders] = useState([])
   const [modelPreference, saveModelPreference] = useModelPreference(user.id)
@@ -144,7 +146,7 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
     <Sidebar user={user} route={route} chats={chats} bots={bots} newChat={chooseChat}
       previews={previews} loadPreview={loadPreview} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)} />
     <main className="workspace-main" inert={mobileOpen || undefined}>
-      {route.page === 'chat' && route.chatId ? <ChatRoom key={route.chatId} id={route.chatId}
+      {route.page === 'chat' && route.chatId ? <ChatRoom key={route.chatId} id={route.chatId} compact={messageLayout === 'compact'}
         chat={chat} bot={bot} providers={providers} defaultModel={defaultModel} openProviders={() => navigate('providers')}
         canEditNsfw={sameId(chat?.user_id, user.id) ? user.nsfw_mode === true : user.role === 'admin'}
         updateChatMode={(mode) => updateChatMode(route.chatId, mode)}
@@ -164,7 +166,8 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
             <ErrorNotice error={errors[0]} /><button type="button" className="button secondary" onClick={load}>Повторить</button>
           </div>}
           {!settingsOpen && loading && <Loading>Синхронизируем рабочее пространство…</Loading>}
-          {settingsOpen && <AppearancePage theme={theme} onThemeChange={onThemeChange} />}
+          {settingsOpen && <AppearancePage theme={theme} onThemeChange={onThemeChange}
+            messageLayout={messageLayout} onMessageLayoutChange={selectMessageLayout} />}
           {!loading && route.page === 'chat' &&
             <ChatHome bots={bots} providers={providers} chats={chats} previews={previews} loadPreview={loadPreview}
               newChat={() => chooseChat()} open={navigate} deleteChat={deleteChat} />}

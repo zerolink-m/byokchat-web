@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
-import { KeyRound, Laptop, LogOut, MessageSquare, Shield, Trash2, UserRound } from 'lucide-react'
+import { ChevronRight, KeyRound, Laptop, LogOut, MessageSquare, RotateCcw, Shield, Trash2, UserRound } from 'lucide-react'
 import { currentSessionId, sameId } from '../../api/client'
 import { auth, sessions } from '../../api/resources'
 import { ErrorNotice, Field, IconButton, Loading, PreferenceSwitch } from '../../components/Controls'
 import { ActionDialog, EmptySettings, SettingsHeader } from './SettingsUI'
 
 const date = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' })
+const promptRules = [
+  ['match_user_language', 'Отвечать на языке пользователя'],
+  ['short_replies', 'Короткие ответы, 20–35 слов'],
+  ['dialogue_and_narration', 'Отделять реплику от повествования'],
+  ['respect_user_agency', 'Оставлять пользователю его действия, слова и мысли'],
+  ['third_person_narration', 'Повествовать от третьего лица'],
+  ['gender_neutral_character', 'Описывать персонажа гендерно-нейтрально'],
+  ['character_independence', 'Учитывать желания и границы персонажа'],
+  ['advance_scene', 'Продвигать сцену на один шаг'],
+  ['direct_language', 'Говорить прямо, без эвфемизмов'],
+  ['scene_continuity', 'Соблюдать установленные факты сцены'],
+  ['character_knowledge', 'Учитывать только то, что персонаж может знать'],
+]
 
 export default function AccountPage({ user, onSignOut, onUserUpdated }) {
   const [items, setItems] = useState(null)
@@ -34,16 +47,28 @@ export default function AccountPage({ user, onSignOut, onUserUpdated }) {
     await load()
   }
 
-  async function changeNsfwMode(nsfw_mode) {
+  async function savePreference(update, field) {
     setSavingPreference(true)
     setPreferenceError(null)
     try {
-      onUserUpdated(await auth.savePreferences({ nsfw_mode }))
+      onUserUpdated(await auth.savePreferences(update))
     } catch (failure) {
-      setPreferenceError(failure)
+      setPreferenceError({ field, failure })
     } finally {
       setSavingPreference(false)
     }
+  }
+
+  const availableRules = promptRules.filter(([key]) => typeof user.prompt_rules?.[key] === 'boolean')
+  const hasPrompt = Object.hasOwn(user, 'prompt')
+  const inheritedRule = user.prompt_rules_default ?? true
+
+  function setPromptRule(key, value) {
+    return savePreference({ prompt_rule_overrides: { [key]: value } }, key)
+  }
+
+  function preferenceFailure(field) {
+    return preferenceError?.field === field ? preferenceError.failure : null
   }
 
   return <>
@@ -51,18 +76,44 @@ export default function AccountPage({ user, onSignOut, onUserUpdated }) {
     <div className="list-panel">
       <div className="list-row"><span className="entity-icon"><UserRound size={19} /></span><div className="list-text"><h2>{user.email}</h2><p>{user.role === 'admin' ? 'Администратор' : 'Пользователь'}</p></div></div>
       <div className="list-row"><span className="entity-icon"><KeyRound size={19} /></span><div className="list-text"><h2>Пароль</h2></div><button type="button" className="button secondary" onClick={() => setEditingPassword(true)}>Изменить</button></div>
-      {Object.hasOwn(user, 'prompt') && <div className="list-row">
-        <span className="entity-icon"><MessageSquare size={19} /></span>
-        <div className="list-text"><h2>Общая инструкция</h2><p>{user.prompt || 'Применяется ко всем чатам'}</p></div>
-        <button type="button" className="button secondary" disabled={savingPreference} onClick={() => setEditingPrompt(true)}>Редактировать</button>
-      </div>}
       {typeof user.nsfw_mode === 'boolean' && <div className="list-row">
-        <PreferenceSwitch label="Режим NSFW" checked={user.nsfw_mode} disabled={savingPreference} onChange={changeNsfwMode}
+        <PreferenceSwitch label="Режим NSFW" checked={user.nsfw_mode} disabled={savingPreference} onChange={(nsfw_mode) => savePreference({ nsfw_mode }, 'nsfw_mode')}
           hint="Новые чаты наследуют эту настройку. При отключении режим перестаёт действовать во всех чатах." />
       </div>}
     </div>
-    <ErrorNotice error={preferenceError} />
+    <ErrorNotice error={preferenceFailure('nsfw_mode')} />
     {notice && <p className="notice success" role="status">{notice}</p>}
+    {(hasPrompt || availableRules.length > 0) && <details className="prompt-settings">
+      <summary>
+        <MessageSquare size={19} aria-hidden="true" />Системный промт<ChevronRight size={17} aria-hidden="true" />
+      </summary>
+      <div className="prompt-settings-content">
+        {hasPrompt && <div className="list-panel"><div className="list-row">
+          <div className="list-text"><h3>Личный промт</h3><p>{user.prompt || 'Применяется ко всем чатам'}</p></div>
+          <button type="button" className="button secondary" disabled={savingPreference} onClick={() => setEditingPrompt(true)}>Редактировать</button>
+        </div></div>}
+        {availableRules.length > 0 && <>
+          <div className="prompt-rule-actions">
+            <button type="button" className="button secondary" disabled={savingPreference}
+              onClick={() => savePreference({ prompt_rules_default: true }, 'prompt_rules_default')}>Включить всё</button>
+            <button type="button" className="button secondary" disabled={savingPreference}
+              onClick={() => savePreference({ prompt_rules_default: false }, 'prompt_rules_default')}>Выключить всё</button>
+          </div>
+          <div className="list-panel" aria-busy={savingPreference}>
+            {availableRules.map(([key, label]) => <div className="list-row prompt-rule-row" key={key}>
+              <div className="prompt-rule-control">
+                <PreferenceSwitch label={label} checked={user.prompt_rules[key]} disabled={savingPreference}
+                  onChange={(value) => setPromptRule(key, value === inheritedRule ? null : value)} />
+                {Object.hasOwn(user.prompt_rule_overrides ?? {}, key) && <IconButton icon={RotateCcw}
+                  label={`Вернуть общее значение: ${label}`} disabled={savingPreference} onClick={() => setPromptRule(key, null)} />}
+              </div>
+              <ErrorNotice error={preferenceFailure(key)} />
+            </div>)}
+          </div>
+          <ErrorNotice error={preferenceFailure('prompt_rules_default')} />
+        </>}
+      </div>
+    </details>}
     <h2 className="group-title"><Shield size={19} />Активные сеансы</h2>
     <ErrorNotice error={error} />
     {error && <button type="button" className="button secondary" onClick={load}>Повторить</button>}
@@ -78,11 +129,11 @@ export default function AccountPage({ user, onSignOut, onUserUpdated }) {
       </div>
     })}</div> : <EmptySettings icon={Laptop} title="Список сеансов пуст">Здесь отображаются активные сеансы аккаунта.</EmptySettings>)}
     <button type="button" className="button secondary sign-out" onClick={() => setLeaving(true)}><LogOut size={17} />Выйти из аккаунта</button>
-    {editingPrompt && <ActionDialog title="Общая инструкция" onClose={() => setEditingPrompt(false)} action={async (form) => {
+    {editingPrompt && <ActionDialog title="Личный системный промт" onClose={() => setEditingPrompt(false)} action={async (form) => {
       onUserUpdated(await auth.savePreferences({ prompt: form.get('prompt').trim() || null }))
-      setNotice('Общая инструкция сохранена.')
+      setNotice('Личный промт сохранён.')
     }}>
-      <Field label="Инструкция для всех чатов" hint="Применяется к новым ответам и при повторной генерации. Чтобы удалить инструкцию, оставьте поле пустым.">
+      <Field label="Инструкция для всех чатов" hint="Чтобы очистить личный промт, оставьте поле пустым и сохраните.">
         <textarea name="prompt" rows={7} maxLength={16000} defaultValue={user.prompt ?? ''} placeholder="Например, отвечай кратко и по-русски." />
       </Field>
     </ActionDialog>}
