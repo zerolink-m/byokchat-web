@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const sections = new Set(['bots', 'providers', 'account', 'users', 'settings'])
+const sections = new Set(['bots', 'providers', 'account', 'users', 'settings', 'admin-settings', 'statistics'])
 
 function readRoute() {
   const hash = window.location.hash.slice(1)

@@ -1,14 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sameId } from '../../api/client'
 
-export const tokenFields = [
-  ['context_window', 'Контекстное окно'],
-  ['max_input_tokens', 'Максимум входных токенов'],
-  ['max_output_tokens', 'Максимум токенов ответа'],
-]
-
 export function usableModel(model) {
-  return model.available !== false && tokenFields.every(([key]) => Number.isInteger(model[key]) && model[key] > 0)
+  return model.available !== false
 }
 
 export function modelIds(provider) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, ChevronDown, ChevronRight, KeyRound, MessageSquare, Plus, Settings2, Users, X } from 'lucide-react'
+import { BarChart3, Bot, ChevronDown, ChevronRight, KeyRound, MessageSquare, Plus, Settings2, SlidersHorizontal, Users, X } from 'lucide-react'
 import Brand from '../components/Brand'
 import { IconButton } from '../components/Controls'
 import { navigate } from './route'
@@ -33,7 +33,11 @@ export default function Sidebar({ user, route, chats, bots, previews, loadPrevie
           <button type="button" className="nav-item" aria-current={route.page === 'chat' && !route.chatId ? 'page' : undefined} onClick={() => go('chat')}><MessageSquare size={17} />Чаты</button>
           <button type="button" className="nav-item" aria-current={route.page === 'bots' ? 'page' : undefined} onClick={() => go('bots')}><Bot size={17} />Боты</button>
           <button type="button" className="nav-item" aria-current={route.page === 'providers' ? 'page' : undefined} onClick={() => go('providers')}><KeyRound size={17} />Провайдеры</button>
-          {user.role === 'admin' && <button type="button" className="nav-item" aria-current={route.page === 'users' ? 'page' : undefined} onClick={() => go('users')}><Users size={17} />Пользователи</button>}
+          {user.role === 'admin' && <>
+            <button type="button" className="nav-item" aria-current={route.page === 'users' ? 'page' : undefined} onClick={() => go('users')}><Users size={17} />Пользователи</button>
+            <button type="button" className="nav-item" aria-current={route.page === 'admin-settings' ? 'page' : undefined} onClick={() => go('admin-settings')}><SlidersHorizontal size={17} />Настройки сервиса</button>
+            <button type="button" className="nav-item" aria-current={route.page === 'statistics' ? 'page' : undefined} onClick={() => go('statistics')}><BarChart3 size={17} />Статистика</button>
+          </>}
         </nav>
         <section className="history" aria-label="История чатов">
           <button type="button" className="history-heading" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>

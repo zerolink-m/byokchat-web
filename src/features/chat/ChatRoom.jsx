@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, History, RefreshCw, Settings2, Trash2 } from 'lucide-react'
+import { Copy, History, RefreshCw, ScanText, Settings2, Trash2 } from 'lucide-react'
 import { sameId } from '../../api/client'
 import { canReplayGeneration, messageText } from '../../api/errors'
 import { conversations, messageApi } from '../../api/resources'
@@ -14,6 +14,7 @@ import { modelIds } from '../settings/modelPreferences'
 import Message, { MessageContent } from './Message'
 import MessageDeletion, { canDeleteMessage, selectedMessageIds, toggleMessageSelection } from './MessageDeletion'
 import ReplyMessage from './ReplyMessage'
+import ConversationAnalysis from './ConversationAnalysis'
 import { combinePromptTemplates, promptLength, promptLimit, readPromptSelection, savePromptSelection } from './promptSelection'
 import { useChatDiorama } from './useChatDiorama'
 import '../../styles/chat-motion.css'
@@ -406,6 +407,7 @@ export default function ChatRoom({ id, userId, promptCatalog, chat, bot, provide
           setVariantRevision((value) => value + 1)
         }} />
         <IconButton icon={History} label="Версии ответов" disabled={!messages || Boolean(pending || deletion)} onClick={openVersions} />
+        <IconButton icon={ScanText} label="ИИ-анализ чата" disabled={!messages || Boolean(pending || deletion)} onClick={() => setAction({ type: 'analysis' })} />
         <IconButton icon={Settings2} label="Параметры генерации" disabled={Boolean(pending || deletion)}
           onClick={() => setAction({ type: 'settings' })} />
       </div>
@@ -509,6 +511,7 @@ export default function ChatRoom({ id, userId, promptCatalog, chat, bot, provide
       onClose={() => setAction(null)} action={removeSelectedMessages}>
       <p>Будет удалено сообщений: {selectedIds.length}.</p>
     </ActionDialog>}
+    {action?.type === 'analysis' && <ConversationAnalysis id={id} onClose={() => setAction(null)} />}
     {action?.type === 'versions' && <Modal title="Версии ответов" onClose={() => setAction(null)}>
       <div className="dialog-form version-list">
         <ErrorNotice error={versionsError} />

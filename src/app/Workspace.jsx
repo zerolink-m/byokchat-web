@@ -18,6 +18,9 @@ import Sidebar from './Sidebar'
 import { navigate, useRoute } from './route'
 
 const ChatRoom = lazy(() => import('../features/chat/ChatRoom'))
+const AdminSettingsPage = lazy(() => import('../features/settings/AdminSettingsPage'))
+const StatisticsPage = lazy(() => import('../features/settings/StatisticsPage'))
+const adminPages = new Set(['users', 'admin-settings', 'statistics'])
 
 function upsert(items, item) {
   const index = items.findIndex((entry) => sameId(entry.id, item.id))
@@ -178,10 +181,10 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
           </div>
         </header>
         <div className={`workspace-scroll ${route.page === 'chat' ? 'home-scroll' : 'settings-scroll'}`}>
-          {!settingsOpen && errors.length > 0 && <div className="workspace-error">
+          {!settingsOpen && !adminPages.has(route.page) && errors.length > 0 && <div className="workspace-error">
             <ErrorNotice error={errors[0]} /><button type="button" className="button secondary" onClick={load}>Повторить</button>
           </div>}
-          {!settingsOpen && loading && <Loading>Синхронизируем рабочее пространство…</Loading>}
+          {!settingsOpen && !adminPages.has(route.page) && loading && <Loading>Синхронизируем рабочее пространство…</Loading>}
           {settingsOpen && <AppearancePage theme={theme} onThemeChange={onThemeChange}
             messageLayout={messageLayout} onMessageLayoutChange={selectMessageLayout}
             chatMotion={chatMotion} onChatMotionChange={selectChatMotion} />}
@@ -199,7 +202,9 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
             promptCatalog={{ ...promptCatalog, saved: (item) => setTemplates((all) => upsert(all, item)),
               removed: (id) => setTemplates((all) => all.filter((item) => !sameId(item.id, id))) }} />}
           {route.page === 'users' && user.role === 'admin' && <UsersPage user={user} onSignOut={onSignOut} />}
-          {route.page === 'users' && user.role !== 'admin' && <ErrorNotice error="Для этого раздела нужны права администратора." />}
+          {route.page === 'admin-settings' && user.role === 'admin' && <Suspense fallback={<Loading>Загружаем настройки сервиса…</Loading>}><AdminSettingsPage providers={providers} /></Suspense>}
+          {route.page === 'statistics' && user.role === 'admin' && <Suspense fallback={<Loading>Загружаем статистику…</Loading>}><StatisticsPage /></Suspense>}
+          {adminPages.has(route.page) && user.role !== 'admin' && <ErrorNotice error="Для этого раздела нужны права администратора." />}
         </div>
       </>}
     </main>

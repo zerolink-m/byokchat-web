@@ -4,10 +4,11 @@ import { providers } from '../../api/resources'
 import { sameId } from '../../api/client'
 import { ErrorNotice, Field, IconButton, Loading } from '../../components/Controls'
 import { ActionDialog, EmptySettings, SettingsHeader } from './SettingsUI'
-import { tokenFields, usableModel } from './modelPreferences'
+import { usableModel } from './modelPreferences'
+import { changedNumbers, generationFields, limitFields, NumberFields } from './GenerationFields'
 
 const responseTypes = ['chat_completions', 'responses', 'completions']
-const limitParameters = ['max_completion_tokens', 'max_tokens', 'max_output_tokens', 'none']
+const limitParameters = { chat_completions: ['max_completion_tokens', 'max_tokens'], responses: ['max_output_tokens'], completions: ['max_tokens'] }
 
 export function providerName(provider) {
   try { return new URL(provider.base_url).host } catch { return provider.base_url }
@@ -36,29 +37,49 @@ function ProviderEditor({ provider, onSaved, onClose }) {
   </ActionDialog>
 }
 
-function ModelEditor({ provider, modelId, onClose, onSaved }) {
-  const settings = provider.models?.[modelId]
+const manualModels = (provider) => Object.fromEntries(Object.entries(provider.models ?? {}).filter(([, model]) => model.type !== 'discovered'))
+
+function ModelEditor({ provider, modelId, onClose, onSaved, reloadCatalog }) {
+  const entry = provider.models?.[modelId]
+  const { temperature, top_p, max_output_tokens: default_output_tokens } = entry?.generation_defaults ?? {}
+  const values = entry ? { ...entry, temperature, top_p, default_output_tokens } : {}
+
   async function save(form) {
-    const id = modelId ?? form.get('model_id').trim()
-    if (!modelId && Object.hasOwn(provider.models ?? {}, id)) throw new Error('Модель с таким идентификатором уже есть в каталоге.')
-    const values = { type: settings?.type ?? 'manual' }
-    for (const [name] of tokenFields) values[name] = Number(form.get(name))
-    if (values.max_output_tokens >= values.context_window) throw new Error('Лимит ответа должен быть меньше контекстного окна.')
-    if (values.max_input_tokens > values.context_window) throw new Error('Входной лимит должен помещаться в контекстное окно.')
-    values.tokenizer = form.get('tokenizer').trim() || null
-    values.output_limit_parameter = form.get('output_limit_parameter') || null
-    onSaved(await providers.save({ models: { ...provider.models, [id]: values } }, provider.id))
+    const settings = changedNumbers(form, generationFields, values)
+    for (const key of ['tokenizer', 'output_limit_parameter']) {
+      const value = form.get(key).trim() || null
+      if (value !== (values[key] ?? null)) settings[key] = value
+    }
+    if (entry) {
+      if (!Object.keys(settings).length) return
+      const { settings: saved } = await providers.saveModelSettings(provider.id, modelId, settings)
+      const updated = { type: entry.type, available: entry.available, catalog: entry.catalog }
+      for (const [key] of limitFields) updated[key] = saved[key] ?? entry.catalog?.[key]
+      updated.tokenizer = saved.tokenizer
+      updated.output_limit_parameter = saved.output_limit_parameter
+      updated.generation_defaults = {
+        temperature: saved.temperature, top_p: saved.top_p, max_output_tokens: saved.default_output_tokens,
+      }
+      await reloadCatalog({ ...provider, models: { ...provider.models, [modelId]: updated } })
+      return
+    }
+    const id = form.get('model_id').trim()
+    if (Object.hasOwn(provider.models ?? {}, id)) throw new Error('Модель с таким идентификатором уже есть в каталоге.')
+    const { temperature, top_p, default_output_tokens, ...limits } = settings
+    const model = { type: 'manual', ...limits, generation_defaults: { temperature, top_p, max_output_tokens: default_output_tokens } }
+    onSaved(await providers.save({ models: { ...manualModels(provider), [id]: model } }, provider.id))
   }
 
-  return <ActionDialog title={modelId ? 'Настроить модель' : 'Добавить модель'} action={save} onClose={onClose}>
-    <Field label="Идентификатор модели"><input name="model_id" required maxLength={64} pattern="[^\s]+" defaultValue={modelId} readOnly={Boolean(modelId)} placeholder="Идентификатор из API провайдера" /></Field>
-    <p>Укажите лимиты из документации модели, чтобы использовать её в чате.</p>
-    {tokenFields.map(([name, label]) => <Field key={name} label={label}>
-      <input name={name} type="number" min="1" max="10000000" required defaultValue={settings?.[name] ?? ''} />
-    </Field>)}
-    <Field label="Токенизатор" hint="Пустое поле включает автоматический выбор."><input name="tokenizer" maxLength={64} defaultValue={settings?.tokenizer ?? ''} /></Field>
-    <Field label="Параметр лимита ответа"><select name="output_limit_parameter" defaultValue={settings?.output_limit_parameter ?? ''}>
-      <option value="">По умолчанию</option>{limitParameters.map((value) => <option key={value}>{value}</option>)}
+  const parameters = limitParameters[provider.response_type] ?? limitParameters.chat_completions
+  const outputParameter = values.output_limit_parameter
+  const options = new Set([...parameters, 'none', ...(outputParameter ? [outputParameter] : [])])
+  return <ActionDialog title={entry ? `Настроить ${modelId}` : 'Добавить модель'} action={save} onClose={onClose}>
+    {!entry && <Field label="Идентификатор модели"><input name="model_id" required maxLength={64} pattern="[^\s]+" placeholder="Идентификатор из API провайдера" /></Field>}
+    <p>Пустые поля наследуют значения. Каталог может показывать вычисленные лимиты; поля без изменений не отправляются.</p>
+    <div className="settings-field-grid"><NumberFields fields={generationFields} values={values} /></div>
+    <Field label="Токенизатор" hint="Оставьте пустым для автоматического выбора."><input name="tokenizer" maxLength={64} defaultValue={values.tokenizer ?? ''} /></Field>
+    <Field label="Параметр лимита ответа"><select name="output_limit_parameter" defaultValue={outputParameter ?? ''}>
+      <option value="">Автоматически</option>{[...options].map((value) => <option key={value}>{value}</option>)}
     </select></Field>
   </ActionDialog>
 }
@@ -122,7 +143,7 @@ export default function ProvidersPage({ items, onSaved, onRemoved, defaultModel,
       {busy ? <Loading /> : visibleModels.length ? <div className="list-panel">{visibleModels.map(([id, settings]) => {
         const ready = usableModel(settings)
         const isDefault = sameId(provider.id, defaultModel?.provider_id) && id === defaultModel?.model
-        const status = settings.available === false ? 'Недоступна' : ready ? 'Готова к чату' : 'Нужны лимиты токенов'
+        const status = ready ? 'Доступна' : 'Недоступна'
         return <article className="list-row" key={id}>
           <div className="list-text"><h2>{id}</h2><p>{isDefault ? 'По умолчанию' : status}</p></div>
           {ready && <IconButton icon={Star} className="default-choice-button" label={`Использовать ${id} по умолчанию`} aria-pressed={isDefault}
@@ -166,9 +187,13 @@ export default function ProvidersPage({ items, onSaved, onRemoved, defaultModel,
     {deleting && <ActionDialog title="Удалить провайдера?" action={async () => { await providers.remove(deleting.id); onRemoved(deleting.id) }} onClose={() => setDeleting(null)} destructive submitLabel="Удалить">
       <p>Подключение «{providerName(deleting)}» и настройки его моделей будут удалены.</p>
     </ActionDialog>}
-    {modelEdit && provider && <ModelEditor provider={provider} modelId={modelEdit.id} onSaved={onSaved} onClose={() => setModelEdit(null)} />}
+    {modelEdit && provider && <ModelEditor provider={provider} modelId={modelEdit.id} onSaved={onSaved}
+      reloadCatalog={async (updated) => {
+        onSaved(updated)
+        await loadCatalog(updated)
+      }} onClose={() => setModelEdit(null)} />}
     {modelDelete && provider && <ActionDialog title="Удалить модель?" destructive submitLabel="Удалить" onClose={() => setModelDelete(null)} action={async () => {
-      const catalog = { ...provider.models }
+      const catalog = manualModels(provider)
       delete catalog[modelDelete]
       onSaved(await providers.save({ models: catalog }, provider.id))
     }}><p>Настройки модели «{modelDelete}» будут удалены.</p></ActionDialog>}

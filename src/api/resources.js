@@ -50,12 +50,36 @@ export const providers = {
   ...resource('/providers', 'provider', 'providers', { fields: providerFields }),
   catalog: (id) => request(`/providers/${id}/models`),
   refresh: (id) => request(`/providers/${id}/models/refresh`, { method: 'POST' }),
+  saveModelSettings: async (id, model_id, settings) => (
+    await request(`/providers/${id}/models/settings`, { method: 'PATCH', data: { model_id, settings } })
+  ).model,
 }
-export const conversations = resource('/conversations', 'conversation', 'conversations', {
-  sort_by: 'updated_at,id',
-  order: 'desc',
-  expand: 'bot',
-})
+export const conversations = {
+  ...resource('/conversations', 'conversation', 'conversations', { sort_by: 'updated_at,id', order: 'desc', expand: 'bot' }),
+  readAnalysis: async (id, signal) => (await request(`/conversations/${id}`, { signal })).conversation,
+  analyze: async (id, signal) => (await request(`/conversations/${id}/analyze`, { method: 'POST', signal })).analysis,
+}
+
+function adminSetting(section) {
+  const path = `/admin/settings/${section}`
+  return {
+    get: async (signal) => (await request(path, { signal })).settings,
+    save: async (data) => (await request(path, { method: 'PATCH', data })).settings,
+  }
+}
+
+async function getStatistics(path, params, signal) {
+  const query = new URLSearchParams(params).toString()
+  return (await request(`/admin/statistics${path}${query ? `?${query}` : ''}`, { signal })).statistics
+}
+
+export const admin = {
+  generation: adminSetting('generation'),
+  analysis: adminSetting('analysis'),
+  statistics: (params, signal) => getStatistics('', params, signal),
+  botStatistics: (params, signal) => getStatistics('/bots', params, signal),
+  botDetail: (id, params, signal) => getStatistics(`/bots/${id}`, params, signal),
+}
 export const sessions = resource('/sessions', 'session', 'sessions', { sort_by: 'id', order: 'desc' })
 export const users = resource('/users', 'user', 'users')
 export const promptTemplates = resource('/prompt-templates', 'prompt_template', 'prompt_templates', { sort_by: 'id', order: 'asc' })

@@ -1,0 +1,48 @@
+.iphone-install-guide {
+  width: min(460px, calc(100% - 32px));
+  max-height: min(85dvh, 760px);
+}
+.iphone-install-guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.iphone-install-guide .dialog-header { padding: 8px 12px 8px 16px; }
+.iphone-install-guide .dialog-form { overflow: auto; overscroll-behavior: contain; gap: 12px; padding: 14px 16px 16px; }
+.iphone-install-guide .dialog-form p { font-size: .88rem; line-height: 1.4; }
+.iphone-install-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iphone-install-steps li {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.iphone-install-drawing { display: block; width: 100%; max-height: 44px; margin-bottom: 5px; color: var(--accent); }
+.iphone-install-outline, .iphone-install-line { stroke: var(--control-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.iphone-install-fill { fill: var(--raised); }
+.iphone-install-highlight { fill: var(--accent-bg); stroke: var(--accent); }
+.iphone-install-caption { display: flex; align-items: flex-start; gap: 6px; }
+.iphone-install-caption > span {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-bg);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.iphone-install-caption strong { display: block; margin-bottom: 3px; font-size: .85rem; line-height: 1.2; }
+.iphone-install-guide .iphone-install-caption p, .iphone-install-guide .iphone-install-note { font-size: .79rem; }
+.iphone-install-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid var(--line); }
+.iphone-install-actions input { flex-shrink: 0; margin: 0; }
+@media (max-width: 340px) {
+  .iphone-install-guide .dialog-form { padding-inline: 12px; }
+  .iphone-install-actions { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
