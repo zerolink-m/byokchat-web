@@ -6,6 +6,7 @@ import { messageText } from '../../api/errors'
 import BotAvatar from '../../components/BotAvatar'
 import { IconButton } from '../../components/Controls'
 import useMessageMenu from './useMessageMenu'
+import './chat-citation-highlight.css'
 
 const markdownPlugins = [remarkGfm]
 
@@ -29,7 +30,7 @@ export function MessageContent({ children, selectable = false }) {
 export default function Message({
   message, bot, busy, canEdit, canRegenerate, edit, onRegenerate, composerFocusHandlers, openMenu, selection, variantControls, previewing, articleRef,
   canContinue, continuationDisabled, onContinue, compact, variantToggle, onRetryGeneration, retryDisabled,
-  animated, motion, motionStage, variantStack,
+  animated, motion, motionStage, variantStack, citation, onClearCitation,
 }) {
   const user = message.role === 'user'
   const failed = message.kind === 'generation_error'
@@ -38,8 +39,10 @@ export default function Message({
   const selecting = Boolean(selection)
   const canSelect = selecting && Boolean(selection.toggle)
   const canShowContinue = canContinue && !previewing
-  const activeMotion = sameId(message.id, motion?.id) ? motion : null
-  const body = user ? <p className="user-content">{content}</p> : <MessageContent selectable={selecting}>{content}</MessageContent>
+  const highlight = !selecting && !previewing && sameId(message.id, citation?.id) ? citation.parts : null
+  const activeMotion = !highlight && sameId(message.id, motion?.id) ? motion : null
+  const body = highlight ? <p className="user-content">{highlight.before}<mark className="chat-citation-mark">{highlight.quote}</mark>{highlight.after}</p>
+    : user ? <p className="user-content">{content}</p> : <MessageContent selectable={selecting}>{content}</MessageContent>
   const actions = !selecting && (canEdit || canRegenerate || canShowContinue) && <div className="message-actions">
     {canEdit && <IconButton icon={Pencil} label="Редактировать ответ" disabled={busy || previewing} onClick={() => edit(message)} />}
     {canRegenerate && <IconButton icon={RotateCcw} label="Повторить генерацию" disabled={busy}
@@ -53,8 +56,8 @@ export default function Message({
   const avatar = user ? <span className="message-avatar" aria-hidden="true"><UserRound size={19} /></span> :
     <BotAvatar bot={bot} className="message-avatar" />
 
-  return <article ref={articleRef} {...menu} data-message-id={animated ? message.id : undefined}
-    className={`message ${user ? 'user-message' : 'assistant-message'} ${failed ? 'failed-message' : ''}${openMenu ? ' message-with-menu' : ''}${selecting ? ' message-selecting' : ''}${selection?.checked ? ' message-selected' : ''}`}
+  return <article ref={articleRef} {...menu} data-message-id={animated ? message.id : undefined} tabIndex={message.id != null ? -1 : undefined}
+    className={`message ${user ? 'user-message' : 'assistant-message'} ${failed ? 'failed-message' : ''}${openMenu ? ' message-with-menu' : ''}${selecting ? ' message-selecting' : ''}${selection?.checked ? ' message-selected' : ''}${highlight ? ' chat-citation-target' : ''}`}
     onClick={canSelect ? (event) => {
       if (!(event.target instanceof HTMLInputElement)) selection.toggle()
     } : undefined}>
@@ -78,6 +81,10 @@ export default function Message({
           <MessageContent selectable>{activeMotion.previous}</MessageContent>
         </div>}
       </div> : body}
+      {highlight && <button type="button" className="button secondary chat-citation-clear" onClick={(event) => {
+        event.currentTarget.closest('article')?.focus({ preventScroll: true })
+        onClearCitation()
+      }}>Снять выделение цитаты</button>}
       {onRetryGeneration && !selecting && <button type="button" className="button generation-error-retry"
         disabled={busy || retryDisabled} {...composerFocusHandlers} onClick={() => onRetryGeneration(message)}>
         <RotateCcw size={16} aria-hidden="true" />Повторить

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Copy, History, RefreshCw, ScanText, Settings2, Trash2 } from 'lucide-react'
 import { sameId } from '../../api/client'
 import { canReplayGeneration, messageText } from '../../api/errors'
@@ -31,6 +31,19 @@ function latestActiveMessage(items) {
   return items?.findLast((item) => item.is_current && item.kind !== 'generation_error')
 }
 
+function isCitable(message) {
+  return message.is_current === true && (message.kind === 'text' || message.kind === 'greeting') &&
+    (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string'
+}
+
+function citationParts(content, { quote, start_offset: start, end_offset: end }) {
+  if (typeof quote !== 'string' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start) return null
+  // Analysis offsets index the raw source by Unicode code points, not UTF-16 units or rendered Markdown.
+  const points = Array.from(content)
+  if (end > points.length || points.slice(start, end).join('') !== quote) return null
+  return { before: points.slice(0, start).join(''), quote, after: points.slice(end).join('') }
+}
+
 function mergeReply(items, reply, userMessage, replacedId, removedErrorId) {
   const updated = []
   for (const item of items ?? []) {
@@ -51,7 +64,7 @@ function requestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export default function ChatRoom({ id, userId, promptCatalog, chat, bot, providers, defaultModel, openProviders, onChatUpdated, onLatestMessage, onRemoved, backButton, canEditNsfw, updateChatMode, compact, animateChat }) {
+export default function ChatRoom({ id, userId, promptCatalog, chat, bot, providers, defaultModel, openProviders, onChatUpdated, onLatestMessage, onRemoved, backButton, canEditNsfw, updateChatMode, compact, animateChat, isAdmin = false }) {
   const api = useMemo(() => messageApi(id), [id])
   const botName = bot?.name || `Чат #${id}`
   const [messages, setMessages] = useState(null)
@@ -66,6 +79,7 @@ export default function ChatRoom({ id, userId, promptCatalog, chat, bot, provide
   const [delta, setDelta] = useState('')
   const [retry, setRetry] = useState(null)
   const [action, setAction] = useState(null)
+  const [citationTarget, setCitationTarget] = useState(null)
   const [versions, setVersions] = useState(null)
   const [versionsError, setVersionsError] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -155,10 +169,45 @@ export default function ChatRoom({ id, userId, promptCatalog, chat, bot, provide
   const selectedIds = deletion ? selectedMessageIds(deletion, selectionRows) : []
   const selectedIdsSet = new Set(selectedIds)
   const selectingMessages = Boolean(deletion)
+  const citedMessage = citationTarget && !selectingMessages && messages?.find((message) =>
+    sameId(message.id, citationTarget.id) && isCitable(message) &&
+    message.role === citationTarget.role && message.content === citationTarget.content &&
+    !(activePreview && sameId(latestMessage.id, message.id)))
+  const citationVisible = Boolean(citedMessage)
+
+  useLayoutEffect(() => {
+    if (!citationTarget || !citationVisible) return
+    // Modal cleanup restores opener focus before layout effects run.
+    const mark = threadRef.current?.querySelector('.chat-citation-mark')
+    if (!mark) return
+    mark.closest('article')?.focus({ preventScroll: true })
+    mark.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
+  }, [citationTarget, citationVisible])
+
+  useEffect(() => {
+    if (citationTarget && !citationVisible) setCitationTarget(null)
+  }, [citationTarget, citationVisible])
 
   useEffect(() => {
     if (selectingMessages) threadRef.current?.querySelector('.message-selected .message-select')?.focus({ preventScroll: true })
   }, [selectingMessages])
+
+  function navigateCitation(citation) {
+    setAction(null)
+    const message = messages?.find((item) => sameId(item.id, citation?.message_id) && isCitable(item))
+    const parts = message && message.role === citation.role && citationParts(message.content, citation)
+    if (!parts) {
+      setCitationTarget(null)
+      setNotice('Цитата больше не совпадает с сообщением в активной ветке.')
+      return
+    }
+
+    followRef.current = false
+    setNotice(null)
+    // Reveal the cited main reply without applying or activating any variant on the server.
+    if (activePreview && sameId(message.id, latestMessage.id)) setPreview(null)
+    setCitationTarget({ id: message.id, role: message.role, content: message.content, parts })
+  }
 
   function generationOptions() {
     if (!chosen || !selectedProvider) return null
@@ -427,6 +476,8 @@ export default function ChatRoom({ id, userId, promptCatalog, chat, bot, provide
             (sameId(pending.target, message.id) || sameId(pending.replacedReplyId, message.id))
           const props = {
             message, bot, busy: Boolean(pending), compact: compact && isLatest,
+            citation: citedMessage === message ? citationTarget : null,
+            onClearCitation: () => setCitationTarget(null),
             animated: diorama.active, motion: messageMotion, motionStage: folding ? 'fold' : undefined,
             canEdit: isLatest && message.kind === 'text',
             canContinue: isLatest && message.kind === 'text' && message.is_current === true,
@@ -511,7 +562,8 @@ export default function ChatRoom({ id, userId, promptCatalog, chat, bot, provide
       onClose={() => setAction(null)} action={removeSelectedMessages}>
       <p>Будет удалено сообщений: {selectedIds.length}.</p>
     </ActionDialog>}
-    {action?.type === 'analysis' && <ConversationAnalysis id={id} onClose={() => setAction(null)} />}
+    {action?.type === 'analysis' && <ConversationAnalysis id={id} canRunAnalysis={isAdmin}
+      onCitation={navigateCitation} onClose={() => setAction(null)} />}
     {action?.type === 'versions' && <Modal title="Версии ответов" onClose={() => setAction(null)}>
       <div className="dialog-form version-list">
         <ErrorNotice error={versionsError} />

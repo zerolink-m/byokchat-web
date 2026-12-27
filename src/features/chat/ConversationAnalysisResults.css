@@ -1,0 +1,49 @@
+.analysis-result .analysis-group-content,
+.analysis-result .analysis-metric-explanation {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.analysis-result .analysis-group-content p,
+.analysis-result .analysis-group-content h3 {
+  margin: 0;
+}
+
+.analysis-result .analysis-metric-list,
+.analysis-result .analysis-metric-citations {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.analysis-result .analysis-metric {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 8px;
+}
+
+.analysis-result .analysis-metric > * + * { margin-block-start: 4px; }
+.analysis-result .analysis-metric > p { margin-block-start: 4px; }
+
+.analysis-result .analysis-metric-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  overflow-wrap: anywhere;
+}
+
+.analysis-result .analysis-metric-heading b { font-variant-numeric: tabular-nums; }
+.analysis-result .analysis-metric-citations li { min-width: 0; overflow-wrap: anywhere; }
+.analysis-result .analysis-metric-citations q { white-space: pre-wrap; }
+
+.analysis-result .analysis-metric-citations .button {
+  display: block;
+  max-width: 100%;
+  min-height: 44px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -164,7 +164,7 @@ export default function Workspace({ user, theme, onThemeChange, onSignOut, onUse
     <main className="workspace-main" inert={mobileOpen || undefined}>
       {route.page === 'chat' && route.chatId ? <Suspense fallback={<div className="workspace-scroll"><Loading>Открываем чат…</Loading></div>}>
         <ChatRoom key={route.chatId} id={route.chatId} compact={messageLayout === 'compact'} animateChat={chatMotion}
-          userId={user.id} promptCatalog={promptCatalog}
+          userId={user.id} isAdmin={user.role === 'admin'} promptCatalog={promptCatalog}
           chat={chat} bot={bot} providers={providers} defaultModel={defaultModel} openProviders={() => navigate('providers')}
           canEditNsfw={sameId(chat?.user_id, user.id) ? user.nsfw_mode === true : user.role === 'admin'}
           updateChatMode={(mode) => updateChatMode(route.chatId, mode)}

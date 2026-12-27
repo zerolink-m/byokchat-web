@@ -1,0 +1,22 @@
+.chat-citation-mark {
+  color: MarkText;
+  background: Mark;
+  border-radius: 2px;
+  scroll-margin-block-start: 16px;
+  text-decoration: underline;
+}
+
+.message.chat-citation-target:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.message .chat-citation-clear {
+  min-height: 44px;
+  margin-block-start: 8px;
+}
+
+@media (forced-colors: active) {
+  .chat-citation-mark { forced-color-adjust: none; }
+}

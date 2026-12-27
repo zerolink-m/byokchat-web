@@ -58,6 +58,8 @@ export const conversations = {
   ...resource('/conversations', 'conversation', 'conversations', { sort_by: 'updated_at,id', order: 'desc', expand: 'bot' }),
   readAnalysis: async (id, signal) => (await request(`/conversations/${id}`, { signal })).conversation,
   analyze: async (id, signal) => (await request(`/conversations/${id}/analyze`, { method: 'POST', signal })).analysis,
+  explanations: async (id, signal) => (await request(`/conversations/${id}/analysis/explanations`, { signal })).explanations,
+  explain: async (id, signal) => (await request(`/conversations/${id}/analysis/explain`, { method: 'POST', signal })).analysis,
 }
 
 function adminSetting(section) {
